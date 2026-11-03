@@ -15,8 +15,8 @@ import {
   MONTHS,
   SEASON_OVERRIDES,
   getById,
-} from "./data.js?release=20261026c";
-import { RestaurantSimulation } from "./sim.js?release=20261026c";
+} from "./data.js?release=20261103a";
+import { RestaurantSimulation } from "./sim.js?release=20261103a";
 
 export function monthInfo(monthNumber) {
   return MONTHS[(monthNumber - 1) % 12];
@@ -55,16 +55,19 @@ export function buildMonthSummary({
   const business = getById(BUSINESS_TYPES, businessTypeId);
 
   // 계절은 이미 시뮬레이션 단계에서 손님 수로 반영됐다. 여기서는 일수만 곱한다.
+  // 단, 대표일에 한 번 생긴 돈(촬영 대관료, 딜레마 비용 등)은 한 번, 매주 생기는 매출은 4번만 센다.
   const scale = (report, days) => {
     const m = report.metrics;
+    const gross = (m.revenue - m.oneOffRevenue - m.weeklyRevenue) * days + m.oneOffRevenue + m.weeklyRevenue * 4;
+    const perRevenue = m.revenue > 0 ? gross / m.revenue : days;   // 부가세·공과금은 매출에 비례한다
     return {
-      gross: m.revenue * days,
-      vat: m.taxCost * days,
+      gross,
+      vat: m.taxCost * perRevenue,
       food: m.foodCost * days,
       platform: m.platformCost * days,
       waste: m.wasteCost * days,
-      action: m.actionCost * days,
-      utility: m.utilityCost * days,
+      action: (m.actionCost - m.oneOffCost) * days + m.oneOffCost,
+      utility: m.utilityCost * perRevenue,
       labor: m.laborCost * days,
       rent: m.rentCost * days,
       served: Math.round(m.served * days),

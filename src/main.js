@@ -32,16 +32,17 @@ import {
   getById,
   PUBLIC_META,
   SEOUL_AVERAGE,
-} from "./data.js?release=20261026c";
-import { RestaurantSimulation, clamp, fitGrade, formatMoney, hiredLaborCost, hourToClock, monthlyFixedCost } from "./sim.js?release=20261026c";
-import { GameScene, HeroScene } from "./scene.js?release=20261026c";
-import { mountIllustration } from "./visuals.js?release=20261026c";
-import { ACHIEVEMENTS, campaignScore, evaluateAchievements, platform } from "./platform.js?release=20261026c";
-import { buildMonthSummary, monthInfo, seasonFactor, yearEndSettlement, yearGrade, yearVerdict } from "./campaign.js?release=20261026c";
-import { compareCondition, experimentChoices, applyCondition, laborTradeoff, compareBudget } from "./experiment.js?release=20261026c";
-import { publicRows, sourceLine, sourceMarkup, survivalFor } from "./sources.js?release=20261026c";
-import { buildCoach, narrateCoach } from "./coach.js?release=20261026c";
-import { QUESTIONS, classCode, scoreQuiz, validateLearning } from "./learning.js?release=20261026c";
+} from "./data.js?release=20261103a";
+import { RestaurantSimulation, clamp, fitGrade, formatMoney, hiredLaborCost, hourToClock, monthlyFixedCost } from "./sim.js?release=20261103a";
+import { GameScene, HeroScene } from "./scene.js?release=20261103a";
+import { mountIllustration } from "./visuals.js?release=20261103a";
+import { ACHIEVEMENTS, campaignScore, evaluateAchievements, platform } from "./platform.js?release=20261103a";
+import { buildMonthSummary, monthInfo, seasonFactor, yearEndSettlement, yearGrade, yearVerdict } from "./campaign.js?release=20261103a";
+import { compareCondition, experimentChoices, applyCondition, laborTradeoff, compareBudget } from "./experiment.js?release=20261103a";
+import { coffeePriceNote, loanRateNote, publicRows, sourceLine, sourceMarkup, survivalFor } from "./sources.js?release=20261103a";
+import { buildCoach, narrateCoach } from "./coach.js?release=20261103a";
+import { QUESTIONS, classCode, scoreQuiz, validateLearning } from "./learning.js?release=20261103a";
+import { excessProfit, formatAllowed, leagueRule, ruleChecks, ruleSummary } from "./league.js?release=20261103a";
 
 const screen = document.querySelector("#screen");
 const topbarStatus = document.querySelector("#topbar-status");
@@ -82,7 +83,7 @@ const state = {
   capitalId: "standard",
   equipmentId: null,
   researchBought: [],
-  // 인사 기록 — 한 번이라도 해고를 겪으면 이후엔 권고사직 절차를 밟는다
+  // 인사 기록 — 첫 퇴사에만 한 달 급여를 청구한다(게임 가정)
   everFired: false,
   bakeryGearBought: false,
   lastRemaining: null,
@@ -259,7 +260,14 @@ function setView(view) {
   state.view = view;
   render();
   saveProgress();
-  requestAnimationFrame(() => { window.scrollTo(0, 0); screen.focus({ preventScroll: true }); });
+}
+
+// 다시 그린 뒤 같은 버튼을 찾을 선택자 — id, 없으면 data-* 속성(카드마다 data-format="…" 등이 있다)
+function focusSelectorFor(element) {
+  if (!element || element === screen || !screen.contains(element)) return null;
+  if (element.id) return `#${CSS.escape(element.id)}`;
+  const data = [...element.attributes].filter((attr) => attr.name.startsWith("data-")).map((attr) => `[${attr.name}="${CSS.escape(attr.value)}"]`).join("");
+  return data ? `${element.localName}${data}` : null;
 }
 
 function resetGame() {
@@ -304,6 +312,55 @@ function resetGame() {
   render();
 }
 
+// 리그 링크(?rule=)로 들어온 수업은 라운드 조건(상권·카페 종류·사장 근무)을 미리 고르고, 조건 밖 선택은 잠근다.
+function applyRuleLock() {
+  const rule = leagueRule(state.learning?.rule);
+  if (!rule) return;
+  if (rule.district) state.selectedDistrictId = state.districtId = rule.district;
+  if (rule.formats?.length === 1) pickFormat(rule.formats[0]);
+  else if (state.formatId && !formatAllowed(rule, state.formatId)) state.formatId = null;
+  if (rule.ownerRole) state.ownerRoleId = rule.ownerRole;
+}
+
+// 리그 사장 시간 조건 — 지금까지 일한 시간 + 남은 날을 지금 계획(영업시간·직원 편성, 예약한 조건 변경 포함)대로 다 일한 경우.
+// 직접 영업하는 날 쉰 시간은 그 달 같은 요일 수만큼 곱해지므로(campaign.js) 그 점도 같이 알린다.
+function leagueHoursNote() {
+  const rule = leagueRule(state.campaign?.learning?.rule);
+  if (!rule?.minOwnerHours) return "";
+  const campaign = state.campaign;
+  let sim = state.simulation;
+  if (state.pendingExperiment) {
+    try {
+      sim = RestaurantSimulation.fromState(sim.exportState());
+      applyCondition(sim, state.pendingExperiment, { bakeryGearBought: state.bakeryGearBought });
+    } catch { sim = state.simulation; }
+  }
+  let doneMinutes = campaign.ownerMinutesTotal;
+  let days = 0;
+  for (let month = campaign.months.length + 1; month <= 12; month += 1) {
+    const info = monthInfo(month);
+    // 마감 전인 이번 달에 이미 영업한 대표일은 실제 시간으로 센다
+    const current = month === campaign.month;
+    if (current && campaign.weekdayReport) doneMinutes += campaign.weekdayReport.metrics.ownerMinutes * info.weekdays;
+    else days += info.weekdays;
+    if (current && campaign.weekendReport) doneMinutes += campaign.weekendReport.metrics.ownerMinutes * info.weekends;
+    else days += info.weekends;
+  }
+  const done = doneMinutes / 60;
+  const projected = done + (days * sim.ownerBaseMinutes()) / 60;
+  // 조건 판정은 소수점까지 하므로 3,599.6시간을 3,600으로 올려 보이지 않게 내림한다
+  const hours = (value) => Math.floor(value).toLocaleString("ko-KR");
+  const head = `리그 조건 사장 연 ${hours(rule.minOwnerHours)}시간 이상`;
+  if (!days) {
+    const met = done >= rule.minOwnerHours;
+    return `<p id="league-hours" class="${met ? "setup-note" : "detail-warning"}">${head} · 올해 ${hours(done)}시간 · ${met ? "충족" : "<b>미달 — 순위에서 빠지고 참고 기록이 됩니다</b>"}</p>`;
+  }
+  const short = projected < rule.minOwnerHours;
+  // 영업시간이 사장 근무 예산보다 짧으면 영업시간이, 아니면 직원 편성·휴식이 사장 시간을 정한다
+  const fix = sim.ownerBaseMinutes() < sim.ownerRole.hoursPerDay * 60 ? "영업시간을 늘리세요" : "직원 편성을 줄여 사장 시간을 늘리거나, 영업 중 쉬는 시간을 줄이세요";
+  return `<p id="league-hours" class="${short ? "detail-warning" : "setup-note"}">${head} · 지금까지 ${hours(done)}시간, 남은 ${days}일을 지금 계획대로 다 일하면 연 ${hours(projected)}시간.${short ? ` <b>조건 미달</b> — ${fix}.` : ""} 직접 영업하는 날 1시간 쉬면 그 달 같은 요일 수만큼(평일이면 약 22시간) 줄어듭니다.</p>`;
+}
+
 // ── 한 화면 맞춤 ─────────────────────────────────────────────
 // 내용이 뷰포트를 넘치면 화면 전체를 조금 줄여 스크롤 없이 다 보이게 한다.
 // 가독성이 최우선 — 화면마다 줄여도 되는 하한을 따로 둔다.
@@ -314,7 +371,21 @@ function fitScreenToViewport() {
 
 window.addEventListener("resize", () => fitScreenToViewport());
 
+let shownScreen = null;  // 마지막으로 그린 화면(화면 + 위저드 단계·달)
+let pressed = null;      // 방금 누른 버튼 — Safari는 누른 버튼에 포커스를 주지 않아 따로 기억한다
+screen.addEventListener("click", (event) => { pressed = event.target.closest("button"); }, true);
+// 호버로 살짝 뜬 만큼(transform)은 빼고 잰다 — 다시 그린 카드는 아직 호버 전이다
+const layoutTop = (element) => element.getBoundingClientRect().top - new DOMMatrixReadOnly(getComputedStyle(element).transform).m42;
+
 function render() {
+  const scrollY = window.scrollY;
+  const focused = document.activeElement;
+  const focusInScreen = screen.contains(focused);
+  // 다시 그린 뒤 같은 자리에 둘 기준: 포커스가 있는 버튼, 없으면 방금 누른 버튼
+  const anchor = focusInScreen && focused !== screen ? focused : screen.contains(pressed) ? pressed : null;
+  const anchorSelector = focusSelectorFor(anchor);
+  const anchorTop = anchor && layoutTop(anchor);
+  pressed = null;
   document.body.dataset.view = state.view;
   sounds.ambience(state.view === "operations");
   if (state.view === "landing") renderLanding();
@@ -326,12 +397,30 @@ function render() {
   else if (state.view === "monthPlan") renderImprovements();
   else if (state.view === "final") renderYearEnd();
   if (["report", "monthClose", "final"].includes(state.view)) compactReport();
-  if (state.learning && state.view !== "landing") screen.querySelector(state.view === "operations" ? ".ledger-card" : "section")?.insertAdjacentHTML("afterbegin", `<div class="source-strip">익명 수업 ${escapeHtml(state.learning.classCode)} · 공통 자본 1억 5천만원 · ${state.learning.goal === "hours" ? "사장 노동시간 비교" : "현금과 손익 구분"} <button class="text-button learning-open" type="button">교육 결과 저장</button></div>`);
+  if (state.learning && state.view !== "landing") screen.querySelector(state.view === "operations" ? ".ledger-card" : "section")?.insertAdjacentHTML("afterbegin", `<div class="source-strip">익명 수업 ${escapeHtml(state.learning.classCode)}${leagueRule(state.learning.rule) ? ` · <strong>리그 ${state.learning.rule} 조건: ${ruleSummary(leagueRule(state.learning.rule))}</strong>` : ""} · 공통 자본 1억 5천만원 · ${state.learning.goal === "hours" ? "사장 노동시간 비교" : "현금과 손익 구분"} <button class="text-button learning-open" type="button">교육 결과 저장</button></div>`);
   // 화면 아래 출처 바: 지금 화면의 숫자가 어느 공공데이터·가정에서 왔는지 계속 보여 준다.
   const barDistrictId = state.simulation?.district?.id ?? state.districtId;
   if (sourceBar) sourceBar.innerHTML = sourceLine({ view: state.view, stepId: state.view === "wizard" ? activeSteps()[state.step]?.id : null, district: barDistrictId ? getById(DISTRICTS, barDistrictId) : null });
   // 렌더 직후 두 프레임 뒤(폰트·캔버스 마운트 반영 후)에 화면을 맞춘다
   requestAnimationFrame(() => requestAnimationFrame(fitScreenToViewport));
+  // 같은 화면을 다시 그리면(카드 선택·채용 등) 보던 자리와 누른 버튼을 지키고, 다른 화면이면 맨 위에서 시작한다
+  const key = `${state.view}:${state.view === "wizard" ? state.step : state.campaign?.month ?? ""}`;
+  const sameScreen = key === shownScreen;
+  shownScreen = key;
+  if (sameScreen) {
+    screen.querySelectorAll(".enter-up").forEach((element) => element.classList.remove("enter-up"));  // 등장 효과는 처음 들어올 때만
+    window.scrollTo(0, scrollY);
+    const again = anchorSelector && screen.querySelector(anchorSelector);
+    // 위(남는 운전자금 줄 등)가 늘거나 줄어도 누른 버튼이 손가락 아래 그대로 있게
+    if (again?.getClientRects().length) window.scrollBy(0, layoutTop(again) - anchorTop);
+    // 퇴사 버튼은 순번(data-fire="0")이라 다시 찾으면 다음 직원 버튼이다 — 포커스를 돌려주지 않는다
+    if (again && anchor === focused && !again.matches("[data-fire]")) again.focus({ preventScroll: true });
+    if (focusInScreen && !screen.contains(document.activeElement)) screen.focus({ preventScroll: true });
+  } else requestAnimationFrame(() => {
+    window.scrollTo(0, 0);
+    // 그사이 첫 영업일 안내 등이 포커스를 가져갔으면 그대로 둔다
+    if (document.activeElement === document.body || document.activeElement === focused) screen.focus({ preventScroll: true });
+  });
 }
 
 function renderLanding() {
@@ -348,7 +437,7 @@ function renderLanding() {
           ${saved?.version === DATA_VERSION ? `<button class="secondary-button" id="continue-game" type="button">${saved.state?.campaign ? `${saved.state.campaign.month}월` : "개업 준비"} 이어 하기 · ${escapeHtml(saved.state?.restaurantName ?? "저장 기록")}</button>` : ""}
           ${saved && saved.version !== DATA_VERSION ? `<p class="setup-note">계산 기준이 갱신되어 이전 버전은 이어 할 수 없습니다. 새 게임을 시작하면 저장이 교체됩니다. <button class="text-button" id="export-old-save" type="button">이전 기록 JSON 보관</button></p>` : ""}
           <div class="hero-cta-row is-primary">
-            <button class="primary-button is-hero is-mega" id="start-game" aria-label="3가지 결정으로 개업하기" type="button"><span>3가지 결정으로 개업하기</span><span aria-hidden="true">→</span></button>
+            <button class="primary-button is-hero is-mega" id="start-game" aria-label="3가지 결정으로 개업하기" type="button"><span>3가지 결정으로 개업하기</span></button>
           </div>
           <button class="text-button" id="advanced-setup" type="button">원두·집기·메뉴까지 직접 설계하기</button>
           <p class="hero-class-links">수업에서 쓰기: <button class="text-button learning-open" type="button">${state.learning ? `${escapeHtml(state.learning.classCode)} 수업 참여 중 · 결과 저장` : "익명 수업 참여"}</button> · <a class="text-button" href="./education.html" target="_blank" rel="noopener">강사용 결과 도구</a></p>
@@ -376,8 +465,9 @@ function renderLanding() {
     state.quickSetup = true;
     state.beanTierId = "standard";
     state.equipmentId = "standard";
-    state.ownerRoleId = "peak";
+    state.ownerRoleId = state.learning ? "fulltime" : "peak";   // 수업은 같은 조건 비교를 위해 풀타임으로 시작
     state.supplyModeId = "bake";
+    applyRuleLock();
     state.pageStart = null;
     recordPageStart();
     setView("wizard");
@@ -386,6 +476,7 @@ function renderLanding() {
     resetGame();
     state.quickSetup = false;
     state.campaignMode = "full";
+    applyRuleLock();
     recordPageStart();
     setView("wizard");
   });
@@ -523,6 +614,7 @@ function openingNote(costs) {
   return `<div class="setup-note opening-note">
     <strong>문 여는 날 통장 ${formatMoney(costs.remaining, true)} · 가게 고정비 ${formatMoney(costs.monthly, true)} + 내 생활비 ${formatMoney(GAME_CONFIG.ownerLiving, true)}(가정) → 매출이 하나도 없으면 ${runwayMonths(costs)}개월</strong>
     <p>가게 고정비는 월세 + 직원 인건비(4대보험·퇴직 적립 포함, ${plan.name} ${plan.open}–${plan.close}시 기준) + 대출 이자 + 기장료입니다. 전기·통신 요금과 재료비는 매출에 비례해 잡아 여기엔 없습니다. 보증금은 계약이 끝나야 돌아와 운전자금에 넣지 않았습니다. 게임은 계약한 날 바로 문을 연다고 가정합니다(공사 기간 월세 미반영).</p>
+    ${costs.loan ? `<p>${loanRateNote()}</p>` : ""}
     <p>개업 전 행정</p>
     <ol>
       <li>위생교육 6시간(영업신고 전, 집합교육)</li>
@@ -615,6 +707,12 @@ function advanceStep() {
   setView("wizard");
 }
 
+function pickFormat(id) {
+  state.formatId = id;
+  if (state.quickSetup) state.menuIds = id === "bakery_cafe" ? ["americano", "latte", "saltbread"] : id === "specialty_cafe" ? ["signature", "latte", "cheesecake"] : ["americano", "latte", "cheesecake"];
+  if (id !== "bakery_cafe") state.menuIds = state.menuIds.filter((menuId) => !getById(MENUS, menuId)?.bakeryOnly);
+}
+
 function choiceCard({ id, attr, name, sub, art, artExtra, meta, selected, disabled, size = "" }) {
   return `
     <button class="choice-card ${size} ${selected ? "is-selected" : ""}" data-${attr}="${id}" type="button" ${disabled ? "disabled" : ""}>
@@ -629,6 +727,7 @@ function choiceCard({ id, attr, name, sub, art, artExtra, meta, selected, disabl
 }
 
 function districtStepMarkup() {
+  const lock = leagueRule(state.learning?.rule);
   const selected = getById(DISTRICTS, state.selectedDistrictId);
   const lease = selected.lease;
   const { area, dongs } = selected.public;
@@ -641,8 +740,9 @@ function districtStepMarkup() {
         ${DISTRICTS.map((district) => choiceCard({
           id: district.id, attr: "district", name: district.name, sub: district.tagline,
           art: { kind: "district", id: district.id },
-          meta: [`12평 월세 ${formatMoney(district.lease.monthlyRent, true)}`, `점포당 월매출 ${formatMoney(district.public.area.salesPerStoreMonthly / 10000, true)}`],
+          meta: [`12평 월세 ${formatMoney(district.lease.monthlyRent, true)}`, `점포당 월매출 ${formatMoney(district.public.area.salesPerStoreMonthly / 10000, true)}`, ...(lock?.district && district.id !== lock.district ? ["🔒 리그 조건 밖"] : [])],
           selected: district.id === state.districtId,
+          disabled: !!lock?.district && district.id !== lock.district,
           size: "is-compact",
         })).join("")}
       </div>
@@ -701,10 +801,11 @@ function renderWizard() {
   topbarStatus.innerHTML = "";  // 단계 표시는 위저드 바(n/전체) 하나만 둔다
 
   let body = "";
+  const lock = leagueRule(state.learning?.rule);
   let lockedChoices = false;  // 이 페이지에 자본 부족으로 잠긴 카드가 있나 — 있으면 대출 버튼을 연다
   if (step.id === "capital") {
     body = `<div class="quick-grid"><section><h2>시작 자본</h2><div class="capital-list">${CAPITAL_OPTIONS.map((option) => `<button class="repday ${state.capitalId === option.id ? "is-selected" : ""}" data-capital="${option.id}" type="button" ${state.learning && option.id !== "standard" ? "disabled" : ""}><b>${option.name} · ${formatMoney(option.amount)}</b><span>${option.description}</span></button>`).join("")}</div></section>
-      <section><h2>사장 근무 예산</h2><div class="capital-list">${OWNER_ROLES.map((role) => `<button class="repday ${state.ownerRoleId === role.id ? "is-selected" : ""}" data-role="${role.id}" type="button"><b>하루 ${role.hoursPerDay}시간 · ${role.name}</b><span>${role.description}</span></button>`).join("")}</div></section></div>
+      <section><h2>사장 근무 예산</h2><div class="capital-list">${OWNER_ROLES.map((role) => `<button class="repday ${state.ownerRoleId === role.id ? "is-selected" : ""}" data-role="${role.id}" type="button" ${lock?.ownerRole && role.id !== lock.ownerRole ? "disabled" : ""}><b>하루 ${role.hoursPerDay}시간 · ${role.name}</b><span>${role.description}</span></button>`).join("")}</div></section></div>
       ${state.quickSetup ? `<div class="setup-note"><p>표준 원두 ${formatMoney(costs.beanStock, true)}·신품 집기 ${formatMoney(costs.equipmentCost, true)}·개인사업자로 시작합니다(운전자금에서 이미 뺐습니다). 메뉴는 매장 유형에 맞춰 제안하고, 다음 경영 계획에서 바꿀 수 있습니다.</p></div>` : ""}`;
   } else if (step.id === "district") {
     body = districtStepMarkup();
@@ -725,16 +826,17 @@ function renderWizard() {
       const wouldRemain = costs.remaining + currentCost + currentSupply - (leaseHere + format.setupCost + nextSupply);
       const unaffordable = wouldRemain < 0;
       if (unaffordable) lockedChoices = true;
+      const offRule = !formatAllowed(lock, format.id);
       return choiceCard({
         id: format.id, attr: "format", name: format.name, sub: format.description,
         art: { kind: "format", id: format.id },
-        meta: unaffordable ? [`${format.pyeong}평 · ${format.seats}석`, `계약 ${formatMoney(leaseHere + format.setupCost, true)}`, "🔒 자본 부족 — 대출 필요"] : [
+        meta: offRule ? [`${format.pyeong}평 · ${format.seats}석`, "🔒 리그 조건 밖"] : unaffordable ? [`${format.pyeong}평 · ${format.seats}석`, `계약 ${formatMoney(leaseHere + format.setupCost, true)}`, "🔒 자본 부족 — 대출 필요"] : [
           `${format.pyeong}평 · ${format.seats}석`,
           leaseHere ? `계약 ${formatMoney(leaseHere + format.setupCost, true)}` : formatMoney(format.setupCost, true),
           rentHere ? `월세 ${formatMoney(rentHere, true)}` : (format.hires.length ? `고용 ${format.hires.length}명` : "고용 없음"),
         ],
         selected: state.formatId === format.id,
-        disabled: unaffordable,
+        disabled: unaffordable || offRule,
       });
     }).join("")}</div>${state.formatId ? (() => {
       const picked = getById(FORMATS, state.formatId);
@@ -746,7 +848,7 @@ function renderWizard() {
       art: { kind: "bean", id: tier.id },
       meta: [`원가 ${Math.round(tier.costRatio * 100)}%`, tier.quality > 0 ? `맛 +${Math.round(tier.quality * 100)}` : tier.quality < 0 ? `맛 ${Math.round(tier.quality * 100)}` : "맛 ±0"],
       selected: state.beanTierId === tier.id,
-    })).join("")}</div>`;
+    })).join("")}</div><div class="setup-note">${coffeePriceNote()}</div>`;
   } else if (step.id === "menu") {
     const isBakery = state.formatId === "bakery_cafe";
     body = `<div class="choice-grid cols-4">${MENUS.map((menu) => {
@@ -846,7 +948,7 @@ function renderWizard() {
         <div class="spend-strip" title="지금까지의 개업 지출">
           ${spentLines.length
             ? `${spentLines.map((line) => `<span class="spend-item">${line.label} <b>−${formatMoney(line.value, true)}</b></span>`).join("")}
-               <span class="spend-total">합계 −${formatMoney(spentTotal, true)}</span>`
+               <span class="spend-total">쓴 돈 −${formatMoney(spentTotal, true)}</span>`
             : `<span class="spend-item">아직 쓴 돈이 없습니다. 지금부터의 선택 하나하나가 여기 쌓입니다.</span>`}
         </div>
         <button class="cta" id="wizard-next" type="button" ${ready ? "" : "disabled"}><span>${nextLabel}</span><span aria-hidden="true">→</span></button>
@@ -861,7 +963,7 @@ function renderWizard() {
     const loading = new AbortController();
     let dispose = () => {};
     illustrationDisposers.push(() => { loading.abort(); dispose(); });
-    import("./store3d.js?release=20261026c")
+    import("./store3d.js?release=20261103a")
       .then(({ mountStore3d }) => mountStore3d(store3d, { format: getById(FORMATS, state.formatId), district: state.districtId, signal: loading.signal }))
       .then((done) => { if (loading.signal.aborted) done(); else dispose = done; })
       .catch(() => store3d.closest("figure")?.remove());
@@ -898,9 +1000,7 @@ function renderWizard() {
     setView("wizard");
   }));
   screen.querySelectorAll("[data-format]").forEach((button) => button.addEventListener("click", () => {
-    state.formatId = button.dataset.format;
-    if (state.quickSetup) state.menuIds = state.formatId === "bakery_cafe" ? ["americano", "latte", "saltbread"] : state.formatId === "specialty_cafe" ? ["signature", "latte", "cheesecake"] : ["americano", "latte", "cheesecake"];
-    if (state.formatId !== "bakery_cafe") state.menuIds = state.menuIds.filter((id) => !getById(MENUS, id)?.bakeryOnly);
+    pickFormat(button.dataset.format);
     sounds.click();
     setView("wizard");
   }));
@@ -978,6 +1078,7 @@ function startCampaign() {
   state.tutorialShown = false;
   state.campaign = {
     runId: crypto.randomUUID(),
+    startedAt: Date.now(),   // 리그 집계: 라운드 기간 안에 시작했는지, 첫 판이 무엇인지
     learning: state.learning ? { ...structuredClone(state.learning), post: null } : null,
     initialSettings: Object.fromEntries(["districtId", "selectedDistrictId", "formatId", "menuIds", "beanTierId", "ownerRoleId", "supplyModeId", "hourPlanId", "staffingId", "businessTypeId", "ownerStats", "ownerLookId", "ownerHairId", "capitalId", "equipmentId", "researchBought", "loanUnits", "restaurantName", "quickSetup", "campaignMode"].map((key) => [key, structuredClone(state[key])])),
     month: 1,
@@ -1009,8 +1110,9 @@ function startCampaign() {
 function dailyGoal() {
   const previous = state.reports.at(-1);
   if (!previous) return { title: "첫 손님을 만나세요", detail: "오늘은 기준선을 만드는 날입니다. 어디서 손님이 새는지 눈으로 확인하세요." };
-  if (previous.metrics.profit < 0) return { title: "흑자 전환", detail: `어제 ${formatMoney(previous.metrics.profit)}. 오늘은 하루 영업이익을 0 위로 올리세요.` };
-  if (previous.metrics.averageWait > 8) return { title: "평균 대기 8분 이하", detail: `어제 평균 ${previous.metrics.averageWait.toFixed(1)}분. 처리속도가 매출보다 먼저입니다.` };
+  const when = (state.campaign?.month ?? 1) === 1 ? "어제" : "지난 영업";  // 2월부터 직전 리포트는 지난달 것이다
+  if (previous.metrics.profit < 0) return { title: "흑자 전환", detail: `${when} ${formatMoney(previous.metrics.profit)}. 오늘은 하루 영업이익을 0 위로 올리세요.` };
+  if (previous.metrics.averageWait > 8) return { title: "평균 대기 8분 이하", detail: `${when} 평균 ${previous.metrics.averageWait.toFixed(1)}분. 처리속도가 매출보다 먼저입니다.` };
   if (previous.reputation < 72) return { title: "평판 3.6 넘기", detail: "이익이 났다면 이제 리뷰가 자산입니다. 만족 경험을 쌓으세요." };
   return { title: "연속 흑자 지키기", detail: "생존 판정은 최근 3일 이익으로 계산됩니다. 오늘도 무너지지 않는 것이 목표입니다." };
 }
@@ -1038,7 +1140,9 @@ function renderBrief() {
   const goal = dailyGoal();
   const isWeekend = day >= 6;
   const dayName = DAY_NAMES[(day - 1) % 7];
-  const isOpeningDay = day === 1;
+  // 뒤로 가기는 1월만. 2월부터는 대표일 하루만 영업해 앞 화면이 지난달 리포트이고, 월 계획 비용도 이미 나갔다.
+  const firstMonth = (state.campaign?.month ?? 1) === 1;
+  const isOpeningDay = (firstMonth && day === 1) || !previous;  // 발표용 ?autoplay=blossom은 4월에서 첫 영업을 연다
   const plan = getById(HOUR_PLANS, state.hourPlanId);
   // 이번 달 이벤트 인건비 배수와 알바 추가분까지 — 엔진이 장부에 쓰는 값(sim.js fixedLabor)과 같게
   const laborScale = resolveMonthEffects().labor ?? 1;
@@ -1048,7 +1152,7 @@ function renderBrief() {
   screen.innerHTML = `
     <section class="brief">
       <header class="brief-bar">
-        <button class="back-control" id="brief-back" type="button"><span aria-hidden="true">←</span>${isOpeningDay ? "설계 다시" : "어제 리포트"}</button>
+        ${firstMonth ? `<button class="back-control" id="brief-back" type="button"><span aria-hidden="true">←</span>${isOpeningDay ? "설계 다시" : "어제 리포트"}</button>` : "<span></span>"}
         <div class="brief-daytag"><b>${monthInfo(state.campaign?.month ?? 1).name}</b><span>${isWeekend ? "주말 영업" : "평일 영업"} · ${dayName}요일</span></div>
         <div class="brief-weather"><span class="glyph">${snapshot.weather.icon}</span><b>${snapshot.weather.name}</b><small>${snapshot.weather.id === "rain" ? "보행 −28% · 배달 +34%" : snapshot.weather.id === "hot" ? "보행 −16% · 배달 +15%" : snapshot.weather.id === "cloudy" ? "보행 −7%" : "평온"}</small></div>
       </header>
@@ -1064,7 +1168,7 @@ function renderBrief() {
               </div>
             </section>` : `
             <section class="brief-card recap-card">
-              <span class="card-label">어제</span>
+              <span class="card-label">${firstMonth ? "어제" : "지난 영업"}</span>
               <div class="recap-row">
                 <div><span>영업이익</span><b class="${previous.metrics.profit >= 0 ? "is-good" : "is-bad"}">${formatMoney(previous.metrics.profit)}</b></div>
                 <div><span>최다 이탈</span><b>${previous.topLoss.label} ${previous.topLoss.count}</b></div>
@@ -1100,6 +1204,7 @@ function renderBrief() {
                 </button>`).join("")}
             </div>
             <p class="hours-note"><b>${plan.description}</b> ${plan.note}</p>
+            ${leagueHoursNote()}
           </section>
         </div>
 
@@ -1115,7 +1220,7 @@ function renderBrief() {
             <div class="preview-row"><span>일 인건비 <small>보험·적립은 월말 별도${laborScale !== 1 ? " · 이번 달 이벤트 반영" : ""}</small></span><b>${formatMoney(laborFor(plan))}</b></div>
             <div class="preview-row"><span>월세 1/30</span><b>${formatMoney((sim.district.lease.monthlyRent * (sim.format.pyeong ?? 12)) / 12 / 30)}</b></div>
             <div class="preview-row is-total"><span>문 열기 전 이미 나간 돈</span><b>${formatMoney(laborFor(plan) + (sim.district.lease.monthlyRent * (sim.format.pyeong ?? 12)) / 12 / 30)}</b></div>
-            <p class="preview-note">영업 전 확정 비용입니다. 손익분기 매출이 아닙니다. 재료비·수수료·세금 적립과 월 정산 비용도 부담해야 이익이 남습니다.</p>
+            <p class="preview-note">이만큼 팔아도 아직 본전이 아닙니다. 재료비·수수료·세금 적립과 월 정산 비용까지 내야 이익이 남습니다.</p>
           </section>
 
           ${snapshot.activeCampaigns.length || snapshot.upgrades.length ? `
@@ -1136,7 +1241,7 @@ function renderBrief() {
   clearIllustrations();
   mountStepArt(screen);
 
-  document.querySelector("#brief-back").addEventListener("click", () => {
+  document.querySelector("#brief-back")?.addEventListener("click", () => {
     if (isOpeningDay) {
       if (window.confirm("설계 화면으로 돌아가면 지금 가게를 버리고 다시 세웁니다. 계속할까요?")) {
         state.simulation = null;
@@ -1294,7 +1399,7 @@ function renderOperations() {
   // 스페이스 바로 쉬기/복귀 — 손이 제일 빠른 키에 제일 자주 쓰는 동작을 둔다
   const spaceHandler = (event) => {
     if (event.code !== "Space") return;
-    if (state.view !== "operations" || document.querySelector("dialog[open]")) return;
+    if (state.view !== "operations" || document.querySelector("dialog[open], .tutorial-layer")) return;
     if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable]")) return;
     event.preventDefault();
     document.querySelector("#work-toggle")?.click();
@@ -1451,13 +1556,13 @@ function showAgentPopover(found, x, y) {
 function showDilemma(dilemma) {
   const overlay = document.querySelector("#dilemma-overlay");
   if (!overlay) return;
-  // 상황 일러스트 — 진상은 진짜 진상 아줌마의 얼굴로 온다
-  const artKey = dilemma.id?.startsWith("jinsang") ? "jinsang" : dilemma.id;
+  // 상황 일러스트 — 까다로운 손님 3종은 그림 없이 낸다(특정 인물을 희화화하지 않는다)
+  const artKey = dilemma.jinsang ? null : dilemma.id;
   overlay.innerHTML = `
     <div class="dilemma-card enter-up">
       <span class="meta-label">돌발 상황 · 시간 정지</span>
-      <h2>${dilemma.title}</h2>
-      <div class="dilemma-art"><img src="assets/art/dlm-${artKey}.webp" alt="" onerror="this.closest('.dilemma-art')?.remove()" /></div>
+      <h2 tabindex="-1" autofocus>${dilemma.title}</h2>
+      ${artKey ? `<div class="dilemma-art"><img src="assets/art/dlm-${artKey}.webp" alt="" onerror="this.closest('.dilemma-art')?.remove()" /></div>` : ""}
       <p>${dilemma.situation}</p>
       <div class="dilemma-options">
         ${dilemma.options.map((option) => `
@@ -1539,10 +1644,6 @@ function announcePhase(phase) {
     offduty: phase.korean,
     onduty: phase.korean,
     prep: "오픈 준비",
-    lunch: "점심 피크 — 직장인이 몰려옵니다",
-    afternoon: "한산한 오후 — 시간이 빠르게 흐릅니다",
-    dinner: "저녁 피크 — 오늘의 승부처",
-    late: "심야 — 배달의 시간",
   };
   document.querySelector("#phase-banner-label").textContent = phase.label;
   document.querySelector("#phase-banner-title").textContent = titles[phase.id] ?? phase.korean;
@@ -1691,7 +1792,8 @@ function updateOperationsHud(snapshot) {
   byId("stress-fill").style.width = `${clamp(stress / 100) * 100}%`;
   byId("stress-fill").classList.toggle("is-high", stress >= 50);
   byId("stress-fill").classList.toggle("is-critical", stress >= 80);
-  const leftText = `${Math.floor(left / 60)}h ${Math.round(left % 60)}m 남음`;
+  const leftMin = Math.ceil(left);
+  const leftText = `근무 ${Math.floor(leftMin / 60)}시간 ${leftMin % 60}분 남음`;
   byId("work-label").textContent = snapshot.ownerWorking ? (snapshot.ownerOvertime ? "퇴근" : "쉬기") : left > 0 ? "복귀" : "초과 근무";
   byId("work-left").textContent = snapshot.ownerOvertime ? "초과 근무 · 스트레스 ↑" : left > 0 ? leftText : "스트레스 ↑";
   const workToggle = byId("work-toggle");
@@ -1807,7 +1909,7 @@ function renderReport() {
           <p class="section-kicker">${monthInfo(state.campaign.month).name} · ${isWeekendReport ? "주말" : "평일"} 마감</p>
           <h1 class="report-title">오늘 남은 돈</h1>
           <strong class="report-profit ${m.profit >= 0 ? "is-good" : "is-bad"}">${formatMoney(m.profit)}</strong>
-          <p class="report-wage">내 시급 <b class="${wageWon === null ? "" : wageWon >= GAME_CONFIG.minimumWage ? "is-good" : "is-bad"}">${wageWon === null ? "—" : wonText(wageWon)}</b> · 사장 ${ownerHours.toFixed(1)}시간${previous ? ` · 전일 대비 ${m.profit - previous.metrics.profit >= 0 ? "+" : ""}${formatMoney(m.profit - previous.metrics.profit)}` : ""}</p>
+          <p class="report-wage">내 시급 <b class="${wageWon === null ? "" : wageWon >= GAME_CONFIG.minimumWage ? "is-good" : "is-bad"}">${wageWon === null ? "—" : wonText(wageWon)}</b> · 사장 ${ownerHours.toFixed(1)}시간${previous ? ` · ${(state.campaign?.month ?? 1) === 1 ? "전일" : "지난 영업"} 대비 ${m.profit - previous.metrics.profit >= 0 ? "+" : ""}${formatMoney(m.profit - previous.metrics.profit)}` : ""}</p>
         </div>
       </header>
       <section class="receipt" aria-label="오늘 영수증">
@@ -2080,6 +2182,7 @@ function renderMonthClose() {
           <p>${summary.note}</p>
         </div>
       </header>
+      ${leagueHoursNote()}
 
       <div class="report-kpis">
         <div class="report-kpi"><span class="metric-label">월 매출</span><strong>${formatMoney(summary.revenue)}</strong>${previous ? deltaChip(summary.revenue, previous.revenue) : '<small class="kpi-delta">첫 달 기준선</small>'}</div>
@@ -2330,6 +2433,8 @@ function mountExperiment() {
     <div class="experiment-decisions">${campaign.month < 12 ? '<button class="secondary-button" data-decision="apply" disabled>다음 달에 적용</button>' : ""}<button class="secondary-button" data-decision="keep" disabled>현재 조건 유지</button></div>`;
     const reflection = output.querySelector("#experiment-reflection");
     const reason = output.querySelector("#experiment-reason");
+    // 리그 조건으로 사장 근무가 고정이면 비교만 하고 적용은 막는다
+    const roleLocked = result.change.key === "ownerRole" && !!leagueRule(campaign.learning?.rule)?.ownerRole;
     reflection.value = draft.interpretation ?? "";
     reason.value = draft.reason ?? "";
     if (draft.choice && !draft.reason) reason.options[0].textContent = "이전 버전 · 판단 기준 미수집";
@@ -2339,14 +2444,14 @@ function mountExperiment() {
       const valid = reflection.value === direction && !!reason.value;
       reflection.disabled = !!draft.choice;
       reason.disabled = !!draft.choice;
-      output.querySelectorAll("[data-decision]").forEach(button => { button.disabled = !valid || !!draft.choice; });
-      output.querySelector(".experiment-guidance").textContent = draft.choice ? `미션 완료 · ${draft.choice === "apply" ? "다음 달 적용 예약" : "현재 조건 유지"}. ${draft.reason ? "예상·결과·해석·판단 기준을 저장했습니다." : "이전 버전 완료 기록을 보존했습니다. 판단 기준은 당시 수집하지 않았습니다."}` : !reflection.value ? "이익뿐 아니라 내 노동도 확인하고 선택하세요." : reflection.value !== direction ? "이익 차이의 부호를 다시 확인하세요. 매출과 이익은 다릅니다." : !reason.value ? "표를 맞게 읽었습니다. 이번 선택에서 중요한 판단 기준도 골라 주세요." : "같은 결과라도 내 목표에 따라 적용하거나 유지할 수 있습니다.";
+      output.querySelectorAll("[data-decision]").forEach(button => { button.disabled = !valid || !!draft.choice || (roleLocked && button.dataset.decision === "apply"); });
+      output.querySelector(".experiment-guidance").textContent = (roleLocked && !draft.choice ? "리그 조건으로 사장 근무는 바꿀 수 없습니다. 비교만 하고 현재 조건을 유지하세요. " : "") + (draft.choice ? `미션 완료 · ${draft.choice === "apply" ? "다음 달 적용 예약" : "현재 조건 유지"}. ${draft.reason ? "예상·결과·해석·판단 기준을 저장했습니다." : "이전 버전 완료 기록을 보존했습니다. 판단 기준은 당시 수집하지 않았습니다."}` : !reflection.value ? "이익뿐 아니라 내 노동도 확인하고 선택하세요." : reflection.value !== direction ? "이익 차이의 부호를 다시 확인하세요. 매출과 이익은 다릅니다." : !reason.value ? "표를 맞게 읽었습니다. 이번 선택에서 중요한 판단 기준도 골라 주세요." : "같은 결과라도 내 목표에 따라 적용하거나 유지할 수 있습니다.");
       saveProgress();
     };
     reflection.onchange = update;
     reason.onchange = update;
     output.querySelectorAll("[data-decision]").forEach(button => button.onclick = () => {
-      if (reflection.value !== direction || !reason.value || draft.choice) return;
+      if (reflection.value !== direction || !reason.value || draft.choice || (roleLocked && button.dataset.decision === "apply")) return;
       draft.choice = button.dataset.decision;
       if (draft.choice === "apply") state.pendingExperiment = { ...result.change };
       else state.pendingExperiment = null;
@@ -2355,6 +2460,8 @@ function mountExperiment() {
       if (!campaign.missions.includes(id)) campaign.missions.push(id);
       campaign.decisionMissions = [...(campaign.decisionMissions ?? []), { month: campaign.month, change: result.change, prediction: draft.prediction, actual: direction, interpretation: draft.interpretation, reason: draft.reason, choice: draft.choice }].slice(-40);
       update();
+      const hoursNote = document.querySelector("#league-hours");
+      if (hoursNote) hoursNote.outerHTML = leagueHoursNote();
     });
     update();
   };
@@ -2392,6 +2499,7 @@ function mountExperiment() {
 function applyPendingExperiment() {
   const change = state.pendingExperiment;
   if (!change) return;
+  if (change.key === "ownerRole" && leagueRule(state.campaign?.learning?.rule)?.ownerRole) { state.pendingExperiment = null; return; }   // 리그 조건: 사장 근무 고정
   try {
     applyCondition(state.simulation, change, { bakeryGearBought: state.bakeryGearBought });
     if (change.key === "menu") state.menuIds = state.simulation.menus.map(menu => menu.id);
@@ -2498,6 +2606,7 @@ function renderImprovements() {
                 <em>인건비 ${formatMoney(hiredLaborCost(sim.format, sim.district, option, sim.supplyMode, sim.staffing, sim.hires), true)}/일</em>
               </button>`).join("")}
           </div>
+          ${leagueHoursNote()}
 
           <div class="setup-section-head" style="margin-top:22px"><h2>운영 개선과 마케팅</h2><span class="meta-label">SELECT UP TO ${GAME_CONFIG.maxDailyActions}</span></div>
           <div class="action-grid">
@@ -2539,7 +2648,7 @@ function renderImprovements() {
                 <div class="staff-row">
                   <span class="staff-role">${hire.role === "베이커" ? "🥐" : hire.role === "바리스타" ? "☕" : "🧹"} ${hire.role}</span>
                   <span class="staff-meta">${hire.hours}시간 · 일 ${formatMoney((sim.district.hourlyWage * hire.wageMultiplier * hire.hours) / 10000)}</span>
-                  <button class="fire-button ${state.everFired ? "is-soft" : "is-hard"}" data-fire="${index}" type="button">${state.everFired ? "권고 사직" : "해고 처리"}</button>
+                  <button class="fire-button ${state.everFired ? "is-soft" : "is-hard"}" data-fire="${index}" type="button">퇴사 처리</button>
                 </div>`).join("") : `<p class="staffing-none">직원이 없습니다. 전부 사장의 몸으로 때우는 중입니다.</p>`}
             </div>
             <div class="hire-list">
@@ -2645,7 +2754,7 @@ function renderImprovements() {
       toast(`인력 전환 비용 ${formatMoney(settlement)} 반영`);
     } else {
       sounds.click();
-      toast(`${hire.role} 권고 사직 처리. 사직서와 서약서를 받았습니다.`);
+      toast(`${hire.role} 퇴사 처리. 다음 영업일부터 인건비에서 빠집니다.`);
     }
     setView("monthPlan");
   }));
@@ -2715,6 +2824,10 @@ function renderYearEnd() {
     reputation: sim.reputation,
     served: campaign.months.reduce((sum, m) => sum + m.served, 0),
   });
+  // 수업·리그에서는 게임 랭킹(다른 점수) 대신 리그 점수와 라운드 조건 충족 여부를 보여 준다
+  const rule = leagueRule(campaign.learning?.rule);
+  const leagueScore = excessProfit({ netProfit: settlement.netProfit, ownerHours });
+  const leagueChecks = rule ? ruleChecks(rule, { district: sim.district.id, format: sim.format.id, ownerHours }) : [];
   const best = campaign.months.reduce((a, m) => (m.profit > a.profit ? m : a), campaign.months[0]);
   const worst = campaign.months.reduce((a, m) => (m.profit < a.profit ? m : a), campaign.months[0]);
   const monthsInBlack = campaign.months.filter((m) => m.profit > 0).length;
@@ -2822,10 +2935,15 @@ function renderYearEnd() {
       </div>
       <details class="report-panel"><summary>12개월 원장 · 자동 정산한 달과 당시 선택</summary><div class="notebook-table-wrap"><table class="comparison-table"><thead><tr><th>달</th><th>정산</th><th>영업이익</th><th>월말 현금</th><th>사장 시간</th><th>운영 조건·이벤트</th></tr></thead><tbody>${campaign.months.map((month) => `<tr><td>${month.name}</td><td>${month.autoAdvanced ? "자동" : "직접 결정"}</td><td>${formatMoney(month.profit)}</td><td>${formatMoney(month.cashAfter)}</td><td>${(month.ownerMinutes / 60).toFixed(1)}</td><td>${escapeHtml(month.plan ? `${month.plan.hours} / ${month.plan.staffing} / ${month.plan.owner}` : "기존 기록")}<br />${(month.events ?? []).map((event) => escapeHtml(`${event.title}: ${event.picked ?? "선택 없음"}`)).join(" · ")}</td></tr>`).join("")}</tbody></table></div><p>12월 월말 현금 ${formatMoney(campaign.months.at(-1).cashAfter)} − 연말 세금 ${formatMoney(settlement.tax)} = 세후 현금 ${formatMoney(campaign.cashAfterTax)}. 초기 보증금은 회수하지 않았습니다.</p></details>
 
-      <div class="platform-panel">
+      ${campaign.learning ? `<div class="platform-panel">
+        <div class="platform-head"><span class="meta-label">${rule ? `리그 ${campaign.learning.rule} 점수` : "수업 점수"} · 최저임금 초과 이익</span><b>${formatMoney(leagueScore)}</b></div>
+        <p>연 순이익 ${formatMoney(settlement.netProfit)} − 사장 ${Math.floor(ownerHours).toLocaleString("ko-KR")}시간 × 최저임금 ${GAME_CONFIG.minimumWage.toLocaleString("ko-KR")}원(${formatMoney((ownerHours * GAME_CONFIG.minimumWage) / 10000)})</p>
+        ${rule ? `<div class="ending-axes">${leagueChecks.map((check) => `<div class="axis ${check.ok ? "is-hit" : ""}"><span>${check.label}</span><b>${check.ok ? "충족" : "미충족"}</b></div>`).join("")}</div>
+        <p>${leagueChecks.every((check) => check.ok) ? "라운드 조건을 모두 지켰습니다. 순위에는 라운드 기간 안에 시작한 판만 듭니다" : "<b>조건을 지키지 못해 순위에서 빠지고 참고 기록이 됩니다</b>"}${campaign.startedAt ? `(이 판 시작 ${new Date(campaign.startedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })})` : ""}. 아래 버튼으로 결과 JSON을 저장해 제출하세요. 실제 카페 순위가 아니라 참가자끼리의 명예 순위입니다.</p>` : ""}
+      </div>` : `<div class="platform-panel">
         <div class="platform-head"><span class="meta-label">${escapeHtml(platform.name)} 랭킹</span><b>${score.toLocaleString("ko-KR")} pt</b></div>
         <ol class="rank-list" id="rank-list"><li class="rank-empty">기록을 올리는 중…</li></ol>
-      </div>
+      </div>`}
       <div class="platform-panel">
         <span class="meta-label">업적</span>
         <div class="badge-row" id="badge-row"></div>
@@ -2835,7 +2953,7 @@ function renderYearEnd() {
         ${campaign.initialSettings ? `<button class="secondary-button" id="same-setup-retry" type="button">같은 개업 조건으로 재도전</button>` : ""}
         ${campaign.learning ? `<button class="secondary-button" id="post-quiz" type="button">${campaign.learning.post ? "사후 이해도 응답 완료 · 결과 저장" : "사후 이해도 3문항 · 결과 저장"}</button>` : ""}
         <button class="secondary-button" id="review-months" type="button"><span>12월 리포트 다시 보기</span><span aria-hidden="true">←</span></button>
-        <button class="cta" id="restart-game" type="button"><span>다른 상권으로 다시 시작</span><span aria-hidden="true">↻</span></button>
+        <button class="cta" id="restart-game" type="button"><span>${rule?.district ? "같은 리그 조건으로 새 카페" : "다른 상권으로 다시 시작"}</span><span aria-hidden="true">↻</span></button>
       </div>
     </section>`;
 
@@ -2859,7 +2977,7 @@ function renderYearEnd() {
 
   const boardId = `year-${sim.district.id}`;
   if (!campaign.completeLogged) { platform.logEvent("year_complete", { district: sim.district.id, grade, score, hourly: settlement.hourlyWon }); campaign.completeLogged = true; }
-  platform.submitScore(boardId, {
+  if (!campaign.learning) platform.submitScore(boardId, {
     score,
     name: state.restaurantName,
     district: sim.district.shortName,
@@ -2922,10 +3040,11 @@ function recordLearning() {
   const settlement = complete ? yearEndSettlement({ months: campaign.months, businessTypeId: campaign.businessTypeId, ownerHours: campaign.ownerMinutesTotal / 60 }) : null;
   let row;
   try { row = validateLearning({ schema: 1, version: DATA_VERSION, runId: campaign.runId, participantId: campaign.learning.participantId, classCode: campaign.learning.classCode, goal: campaign.learning.goal,
-    district: state.simulation.district.id, format: state.simulation.format.id, startingCapital: 15000, months: campaign.months.length, completed: complete, updatedAt: Date.now(),
+    district: state.simulation.district.id, format: state.simulation.format.id, startingCapital: 15000, months: campaign.months.length, completed: complete, updatedAt: Math.max(Date.now(), campaign.startedAt ?? 0),   // 기기 시계가 뒤로 가도 저장이 막히지 않게
     ownerHours: campaign.ownerMinutesTotal / 60, comparisons: new Set(campaign.comparedConditions ?? (campaign.experiments ?? []).map((result) => `${result.before.monthNumber}:${result.change.key}:${result.change.id}`)).size,
     sources: campaign.learning.sources, pre: campaign.learning.pre, post: campaign.learning.post,
-    netProfit: settlement?.netProfit ?? null, hourlyWon: settlement?.hourlyWon ?? null, cash: complete ? campaign.cashAfterTax : null, decisions: campaign.decisionLog ?? [] });
+    netProfit: settlement?.netProfit ?? null, hourlyWon: settlement?.hourlyWon ?? null, cash: complete ? campaign.cashAfterTax : null, decisions: campaign.decisionLog ?? [],
+    startedAt: campaign.startedAt ?? null, rule: campaign.learning.rule ?? null });
   } catch { return null; } // 손상된 수업 기록이 게임 진행 저장까지 막지 않는다.
   platform.saveLearning(row);
   return row;
@@ -2948,11 +3067,17 @@ function openLearning() {
   const suggested = state.learning?.classCode ?? new URLSearchParams(location.search).get("class") ?? "";
   const saved = platform.readSession();
   const previous = saved?.version === DATA_VERSION ? saved.state?.learning : null;
-  const canResume = !state.simulation && previous?.classCode === String(suggested).toUpperCase();
-  learningDialog.innerHTML = `<button class="icon-button learning-close" type="button">닫기</button><h2>익명 수업·파일럿</h2><p>이름·이메일·연락처는 수집하지 않습니다. 고유 난수 ID, 수업 코드, 결정·결과·이해도만 이 브라우저에 저장합니다. 자동 서버 전송은 없습니다. 파일을 강사에게 전달할 때만 내용을 공유합니다.</p>
+  // 리그 링크의 라운드 조건(?rule=R1). 알 수 없는 값은 버린다.
+  const linkRule = leagueRule(new URLSearchParams(location.search).get("rule")?.toUpperCase()) ? new URLSearchParams(location.search).get("rule").toUpperCase() : null;
+  const sameCode = (learning) => learning?.classCode === String(suggested).toUpperCase();
+  // 참여 버튼과 같은 순서로 조건을 고른다: 링크 → 같은 코드의 현재·저장 기록
+  const shownRule = linkRule ?? (sameCode(state.learning) ? state.learning.rule : sameCode(previous) ? previous.rule : null) ?? null;
+  // 저장 기록의 조건이 링크와 다르면 이어 하지 않고 참여로 보낸다(같은 참가자 ID로 조건을 다시 건다)
+  const canResume = !state.simulation && sameCode(previous) && (!linkRule || previous.rule === linkRule);
+  learningDialog.innerHTML = `<button class="icon-button learning-close" type="button">닫기</button><h2>익명 수업·파일럿</h2>${shownRule ? `<p><strong>리그 ${shownRule} 조건: ${ruleSummary(leagueRule(shownRule))}.</strong> 시작 화면에서 이 조건이 고정됩니다. 라운드 기간 안에 시작해 조건을 지킨 12개월 완주 기록만 순위에 들고, 연습판·기간 밖 판은 참고 기록입니다.</p>` : ""}<p>이름·이메일·연락처는 수집하지 않습니다. 고유 난수 ID, 수업 코드, 결정·결과·이해도만 이 브라우저에 저장합니다. 자동 서버 전송은 없습니다. 파일을 강사에게 전달할 때만 내용을 공유합니다.</p>
     ${canResume ? `<p>이 수업의 저장 기록이 있습니다. 새 시도를 시작해도 같은 익명 참가자 ID를 사용합니다.</p><button class="primary-button" id="resume-learning" type="button">기존 수업 이어하기</button>` : ""}
-    ${row ? `<p>${escapeHtml(row.classCode)} · ${row.completed ? "12개월 완주" : `${row.months}개월 진행`} · 비교 ${row.comparisons}조건 · 사전 ${row.pre?.score ?? "—"}/3 · 사후 ${row.post?.score ?? "—"}/3</p><button class="primary-button" id="export-learning" type="button">이 시도 JSON 저장</button><button class="secondary-button" id="export-learning-all" type="button">이 참가자의 시작·재도전 기록 모두 저장</button>${row.completed && !row.post ? `<button class="secondary-button" id="open-post-quiz" type="button">사후 이해도 응답</button>` : ""}<p>시작 직후 파일을 먼저 강사에게 전달해야 미완주를 포함한 완주율을 셀 수 있습니다. 완료 후 같은 runId의 최신 파일을 다시 전달하세요.</p>` : ""}
-    <form id="join-class"><label>수업 코드 (영문·숫자·_- / 개인 정보 금지)<input name="code" maxlength="20" pattern="[A-Za-z0-9_-]{3,20}" value="${escapeHtml(suggested)}" required></label><label>공통 주제<select name="goal"><option value="profit">현금과 손익 구분</option><option value="hours">사장 노동시간 비교</option></select></label><label class="consent-label"><input name="consent" type="checkbox" required> 익명 기록의 로컬 저장과 직접 파일 전달을 이해했습니다.</label><button class="secondary-button" type="submit" ${state.simulation ? "disabled" : ""}>공통 자본 1억 5천만원으로 참여</button><p>${state.simulation ? "진행 중 수업 변경은 지원하지 않습니다. 첫 화면의 새 게임에서 참여하세요." : "수업 코드가 같으면 시작 난수도 같습니다. 이후 상권·업태·대출과 운영 결정은 직접 선택합니다."}</p><p id="join-error" role="status"></p></form><button class="text-button" id="leave-class" type="button">수업 나가기 (기존 기록은 보존)</button>`;
+    ${row ? `<p>${escapeHtml(row.classCode)}${row.rule ? ` · 리그 ${row.rule}` : ""} · ${row.completed ? "12개월 완주" : `${row.months}개월 진행`} · 비교 ${row.comparisons}조건 · 사전 ${row.pre?.score ?? "—"}/3 · 사후 ${row.post?.score ?? "—"}/3</p><button class="primary-button" id="export-learning" type="button">이 시도 JSON 저장</button><button class="secondary-button" id="export-learning-all" type="button">이 참가자의 시작·재도전 기록 모두 저장</button>${row.completed && !row.post ? `<button class="secondary-button" id="open-post-quiz" type="button">사후 이해도 응답</button>` : ""}<p>시작 직후 파일을 먼저 강사에게 전달해야 미완주를 포함한 완주율을 셀 수 있습니다. 완료 후 같은 runId의 최신 파일을 다시 전달하세요.</p>` : ""}
+    <form id="join-class"><label>수업 코드 (영문·숫자·_- / 개인 정보 금지)<input name="code" maxlength="20" pattern="[A-Za-z0-9_\\-]{3,20}" value="${escapeHtml(suggested)}" required></label><label>공통 주제<select name="goal"><option value="profit">현금과 손익 구분</option><option value="hours">사장 노동시간 비교</option></select></label><label class="consent-label"><input name="consent" type="checkbox" required> 익명 기록의 로컬 저장과 직접 파일 전달을 이해했습니다.</label><button class="secondary-button" type="submit" ${state.simulation ? "disabled" : ""}>공통 자본 1억 5천만원으로 참여</button><p>${state.simulation ? "진행 중 수업 변경은 지원하지 않습니다. 첫 화면의 새 게임에서 참여하세요." : `수업 코드가 같으면 시작 난수도 같습니다. ${shownRule ? "리그 조건 밖의 상권·카페 종류·사장 근무는 잠기고, 대출과 운영 결정은 직접 선택합니다." : "이후 상권·업태·대출과 운영 결정은 직접 선택합니다."}`}</p><p id="join-error" role="status"></p></form><button class="text-button" id="leave-class" type="button">수업 나가기 (기존 기록은 보존)</button>`;
   learningDialog.querySelector('[name="goal"]').value = state.learning?.goal ?? (new URLSearchParams(location.search).get("goal") === "hours" ? "hours" : "profit");
   document.querySelector("#export-learning")?.addEventListener("click", () => downloadFile(`ois-${row.classCode}-${row.runId}.json`, JSON.stringify(row, null, 2), "application/json"));
   document.querySelector("#resume-learning")?.addEventListener("click", () => { learningDialog.close(); restoreProgress(); });
@@ -2965,7 +3090,9 @@ function openLearning() {
     try { const form = new FormData(event.target); if (!form.get("consent") || !["profit", "hours"].includes(form.get("goal"))) throw new Error("주제와 저장·파일 전달 안내를 확인하세요");
       const code = classCode(form.get("code"));
       const identity = state.learning?.classCode === code ? state.learning : previous?.classCode === code ? previous : null;
-      state.learning = identity ? { ...identity, goal: form.get("goal") } : { classCode: code, goal: form.get("goal"), participantId: crypto.randomUUID(), pre: null, sources: [] }; state.capitalId = "standard";
+      const rule = linkRule ?? identity?.rule ?? null;
+      state.learning = identity ? { ...identity, goal: form.get("goal"), rule } : { classCode: code, goal: form.get("goal"), rule, participantId: crypto.randomUUID(), pre: null, sources: [] }; state.capitalId = "standard";
+      applyRuleLock();
       learningDialog.close(); if (state.view === "landing") document.querySelector("#start-game").click(); else setView(state.view); toast("익명 수업 · 공통 자본으로 개업 준비를 시작합니다.");
     } catch(error) { document.querySelector("#join-error").textContent = error.message; }
   };
@@ -2993,7 +3120,7 @@ brandHome.addEventListener("click", () => {
 });
 // 1·2·3 = 키친·홀·입구, 0 = 자동. 버튼과 같은 동작을 그대로 누른다. (스페이스 = 쉬기/복귀는 별도 핸들러)
 window.addEventListener("keydown", (event) => {
-  if (state.view !== "operations" || !state.simulation || state.simulation.activeDilemma || document.querySelector("dialog[open]")) return;
+  if (state.view !== "operations" || !state.simulation || state.simulation.activeDilemma || document.querySelector("dialog[open], .tutorial-layer")) return;
   if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) return;
   const station = OWNER_STATIONS.find((item) => item.key === event.key);
   const button = station ? screen.querySelector(`[data-station="${station.id}"]`) : event.key === "0" ? screen.querySelector("#station-auto") : null;

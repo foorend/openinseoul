@@ -1,9 +1,9 @@
 // OPEN IN SEOUL — Cafe. 금액 단위는 만원.
 // 상권의 임대료·경쟁·수요 수준은 서울시 상권분석서비스 공개 데이터(public-data.js)에서 온다.
 // 손님 행동·시간대 분포·권리금·인테리어·메뉴 등은 실제 창업 상담 모델을 게임으로 옮긴 가정이다.
-import { PUBLIC_DISTRICTS, PUBLIC_META, SEOUL_AVERAGE } from "./public-data.js?release=20261026c";
+import { PUBLIC_DISTRICTS, PUBLIC_META, SEOUL_AVERAGE } from "./public-data.js?release=20261103a";
 export { PUBLIC_META, SEOUL_AVERAGE };
-export const DATA_VERSION = "seoul-cafe-2026.10-v4-public2026q2";
+export const DATA_VERSION = "seoul-cafe-2026.11-v6-public2026q2";
 
 // ── 사장 캐릭터 ──────────────────────────────────────────────
 // 게임 시작 전에 "누가 이 가게를 하는가"부터 정한다.
@@ -35,7 +35,7 @@ export const OWNER_STAT_MIN = 1;
 export const CAPITAL_OPTIONS = [
   { id: "tight", name: "월급 모은 전부", icon: "🪙", amount: 9000, description: "9,000만원. 보증금 내고 나면 숨이 짧습니다. 한 달만 삐끗해도 흔들려요." },
   { id: "standard", name: "퇴직금까지 합쳐서", icon: "💼", amount: 15000, description: "1억 5천. 개업비를 뺀 운전자금과 월 적자에 따라 버틸 수 있는 기간이 달라집니다." },
-  { id: "backed", name: "부모님 찬스", icon: "🏦", amount: 24000, description: "2억 4천. 가족에게 빌린 돈이 포함됩니다. 게임은 이자·상환을 계산하지 않으니, 갚을 계획은 따로 세우세요." },
+  { id: "backed", name: "가족 지원 자금", icon: "🏦", amount: 24000, description: "2억 4천. 가족에게 빌린 돈이 포함됩니다. 게임은 이자·상환을 계산하지 않으니, 갚을 계획은 따로 세우세요." },
 ];
 
 // ── 월 단위 인력 시장 ─────────────────────────────────────────
@@ -74,7 +74,7 @@ export const LOAN_ANNUAL_RATE = 0.065;
 
 export const LEASE_BASE_PYEONG = 12;  // 상권 시세표의 기준 평수 — 계약 평수에 비례해 환산한다
 
-// 상권별 진상 출몰율 — 하루 한 번 판정. 강남이 압도적이다.
+// 상권별 까다로운 손님 출몰율 — 하루 한 번 판정. 강남이 압도적이다.
 export const JINSANG_RATE = { gangnam: 0.75, sinchon: 0.35, seongsu: 0.3, euljiro: 0.3, gangdong: 0.22 };
 
 export const BAKERY_GEAR_COST = 600;  // 만원 — 쇼케이스·발효기·컨벡션 오븐 증설
@@ -145,13 +145,11 @@ export const HOUR_PLANS = [
 // 하루의 리듬: 피크는 천천히 보여주고, 한산한 시간은 빠르게 넘긴다.
 // rate = 실제 1초당 흐르는 게임 분. 1×에서 하루 약 3분 40초.
 // 기본 페이즈 — 상권에 phases가 없을 때만 쓰는 안전망.
-// busy:true인 구간이 그 상권의 진짜 피크다. 카페는 식사 시간에 한산하고
-// 밥을 먹은 다음에 몰려온다. 저녁 장사는 상권이 허락해야 있다.
+// busy:true인 구간이 그 상권의 진짜 피크다. 서울 5개 상권 모두 커피 결제는 11~14시 묶음이 가장 많다.
 export const PHASES = [
-  { id: "open", until: 720, label: "MORNING", korean: "오전 영업", rate: 6 },
-  { id: "lunchbreak", until: 780, label: "LUNCH BREAK", korean: "다들 식사 중 — 한산", rate: 7 },
-  { id: "postlunch", until: 900, label: "AFTER-LUNCH", korean: "식후 커피 러시", rate: 2.4, busy: true },
-  { id: "afternoon", until: 1080, label: "AFTERNOON", korean: "오후의 카페", rate: 5 },
+  { id: "open", until: 660, label: "MORNING", korean: "오전 영업", rate: 5 },
+  { id: "lunch", until: 840, label: "LUNCH RUSH", korean: "점심시간 커피 러시", rate: 2.4, busy: true },
+  { id: "afternoon", until: 1020, label: "AFTERNOON", korean: "오후의 카페", rate: 5 },
   { id: "evening", until: 1441, label: "EVENING", korean: "저녁 마감 무드", rate: 6 },
 ];
 
@@ -215,6 +213,7 @@ export const OWNER_ROLES = [
 export const DILEMMAS = [
   {
     id: "rush_hour",
+    daily: true,   // 바쁜 날마다 다시 온다 — 비용도 매일로 센다
     title: "점심 커피 러시가 터졌다",
     situation: "12시 반, 주문이 제조 속도를 넘었습니다. 줄 뒤쪽 직장인들이 시계를 보기 시작합니다.",
     options: [
@@ -269,7 +268,7 @@ export const DILEMMAS = [
   },
   {
     id: "jinsang_refund", icon: "😤", jinsang: true,
-    title: "진상 출몰 — \"어제 산 커피가 식었으니 환불해\"",
+    title: "까다로운 손님 — \"어제 산 커피가 식었으니 환불해\"",
     situation: "어제 테이크아웃한 커피를 들고 와 환불을 요구합니다. 목소리가 점점 커지고, 홀의 손님들이 쳐다봅니다.",
     options: [
       { id: "service", name: "사과하고 새 음료를 낸다", detail: "비용 ₩40,000 · 소란은 가라앉고 평판은 지켜집니다. 사장 스트레스 +8.", cost: 4, default: true },
@@ -278,7 +277,7 @@ export const DILEMMAS = [
   },
   {
     id: "jinsang_seat", icon: "🪑", jinsang: true,
-    title: "진상 출몰 — 4인석에 혼자, 3시간째",
+    title: "까다로운 손님 — 4인석에 혼자, 3시간째",
     situation: "아메리카노 한 잔으로 4인석을 3시간째 차지한 손님. 대기 손님들이 발을 구릅니다. 말을 걸자 \"손님한테 지금 나가라는 거예요?\"",
     options: [
       { id: "polite", name: "정중히 합석을 부탁한다", detail: "비용 없음 · 자리가 돌기 시작하지만 그 손님의 시선이 따갑습니다. 스트레스 +8.", cost: 0, default: true },
@@ -287,7 +286,7 @@ export const DILEMMAS = [
   },
   {
     id: "jinsang_review", icon: "📱", jinsang: true,
-    title: "진상 출몰 — \"리뷰 지워줄게, 서비스 내놔\"",
+    title: "까다로운 손님 — \"리뷰 지워줄게, 서비스 내놔\"",
     situation: "별점 1점 리뷰를 보여주며 말합니다. \"서비스 잘 해주면 지워드릴게요.\" 명백한 협박이지만, 리뷰는 리뷰입니다.",
     options: [
       { id: "give", name: "디저트를 내준다", detail: "비용 ₩60,000 · 리뷰는 지워지지만, 이런 손님은 또 옵니다. 스트레스 +10.", cost: 6, default: true },
@@ -335,7 +334,7 @@ export const DILEMMAS = [
     title: "아파트 부녀회 정기 모임",
     situation: "단지 부녀회가 매주 화요일 오전을 우리 가게에서 하고 싶답니다. 10명, 3시간, 음료 10잔.",
     options: [
-      { id: "welcome", name: "모신다", detail: "매주 고정 매출이 생기고 동네 소문이 퍼집니다. 오전 좌석은 포기합니다.", cost: 0, default: true },
+      { id: "welcome", name: "모신다", detail: "이번 달 매주 ₩60,000 고정 매출이 생기고 동네 소문이 퍼집니다. 오전 좌석은 포기합니다.", cost: 0, default: true },
       { id: "polite_no", name: "부담스럽다", detail: "좌석을 지키지만, 동네 장사에서 부녀회를 적으로 두면 피곤해집니다.", cost: 0 },
     ],
   },
@@ -350,157 +349,147 @@ export const DILEMMAS = [
   },
 ];
 
-// 서울 5개 상권 — 아래 lease·competition·demand는 파일 끝에서 공공데이터로 덮어쓴다.
-// traffic(시간대 분포)·mix(손님 구성)·weekday/weekend·research 메모는 게임 가정이다.
+// 서울 5개 상권 — 아래 lease·competition·demand와 traffic(7~23시 손님 흐름)·weekday/weekend는 파일 끝에서 공공데이터로 채운다.
+// phases의 러시(busy) 시간은 그 손님 흐름에 맞춘다. mix(손님 구성)·research 메모는 게임 가정이다.
 export const DISTRICTS = [
   {
     id: "gangnam",
-    // 오피스 상권의 하루 — 러시는 출근길과 "밥 먹고 나서"다. 12시는 다들 식당에 있다.
+    // 오피스 상권의 하루 — 커피 결제는 점심시간(11~14시)에 몰리고 아침은 그 절반이 안 된다.
     phases: [
-      { id: "commute", until: 600, label: "COMMUTE RUSH", korean: "출근길 테이크아웃 러시", rate: 2.6, busy: true },
-      { id: "meeting", until: 720, label: "MID MORNING", korean: "회의 커피 시간", rate: 5 },
-      { id: "lunchbreak", until: 780, label: "LUNCH BREAK", korean: "다들 식사 중 — 한산", rate: 7 },
-      { id: "postlunch", until: 900, label: "AFTER-LUNCH RUSH", korean: "식후 아메리카노 러시", rate: 2.2, busy: true },
-      { id: "afternoon", until: 1080, label: "AFTERNOON", korean: "오후 미팅 커피", rate: 5 },
-      { id: "evening", until: 1441, label: "EMPTY EVENING", korean: "퇴근 후 공동화", rate: 8 },
+      { id: "morning", until: 660, label: "MORNING TAKEOUT", korean: "출근길·오전 테이크아웃", rate: 4.5 },
+      { id: "lunch", until: 840, label: "LUNCH RUSH", korean: "점심시간 커피 러시", rate: 2.2, busy: true },
+      { id: "afternoon", until: 1020, label: "AFTERNOON", korean: "오후 미팅 커피", rate: 5 },
+      { id: "evening", until: 1260, label: "AFTER WORK", korean: "퇴근길 — 빠르게 빠지는 손님", rate: 6 },
+      { id: "night", until: 1441, label: "EMPTY NIGHT", korean: "퇴근 후 공동화", rate: 8 },
     ],
     weekendPhases: [
-      { id: "morning", until: 780, label: "QUIET OFFICE", korean: "텅 빈 오피스 거리", rate: 8 },
-      { id: "afternoon", until: 1080, label: "SPARSE", korean: "드문드문 나들이 손님", rate: 6 },
+      { id: "morning", until: 660, label: "QUIET OFFICE", korean: "텅 빈 오피스 거리", rate: 7 },
+      { id: "lunch", until: 840, label: "WEEKEND LUNCH", korean: "주말 점심 손님", rate: 3, busy: true },
+      { id: "afternoon", until: 1020, label: "SPARSE", korean: "드문드문 나들이 손님", rate: 6 },
       { id: "evening", until: 1441, label: "QUIET NIGHT", korean: "조용한 주말 저녁", rate: 8 },
     ],
     number: "01",
     name: "강남 테헤란로",
     shortName: "강남",
     tagline: "유동도 경쟁도 최강",
-    description: "오피스 밀집의 왕. 아침·점심 후 테이크아웃 커피가 폭발하지만 같은 동네 커피 점포만 수백 곳, 대형 프랜차이즈가 목을 조른다. 주말이면 거리가 비워진다.",
-    traffic: [40, 82, 74, 52, 46, 38, 100, 92, 62, 56, 44, 36, 26, 16, 10, 6, 4],
+    description: "오피스 밀집의 왕. 점심시간 테이크아웃 커피가 폭발하지만 같은 동네 커피 점포만 수백 곳, 대형 프랜차이즈가 목을 조른다. 주말엔 손님이 평일의 절반으로 준다.",
     mix: { office_worker: 62, cafe_studier: 6, mz_hotple: 12, local_resident: 8, delivery_customer: 12 },
     lease: { deposit: 4500, keyMoney: 3800, monthlyRent: 490, fitout: 800 },
     hourlyWage: 11000,
-    weekday: 1.15,
-    weekend: 0.42,
     competition: 90,
     deliveryDemand: 46,
     visibility: 74,
     color: "#3983b8",
     icon: "▥",
     tags: ["테이크아웃", "스피드", "평일", "회의커피"],
-    warning: "제조가 3분만 밀려도 직장인은 옆 프랜차이즈로 갑니다. 주말 매출은 기대하지 마세요.",
+    warning: "제조가 3분만 밀려도 직장인은 옆 프랜차이즈로 갑니다. 주말 매출은 평일의 절반입니다.",
     research: {
       rent: { title: "계약 메모", text: "권리금은 회수까지 최소 2년을 봐야 합니다. 대로변 1층은 프랜차이즈와 같은 자리를 두고 경쟁합니다." },
-      sales: { title: "매출 메모", text: "출근길과 점심 직후 테이크아웃 회전이 매출을 가릅니다. 주말 매출은 기대하기 어렵습니다." },
+      sales: { title: "매출 메모", text: "점심시간(11~14시) 테이크아웃 회전이 매출을 가릅니다. 서울시 커피-음료 결제 건수로 보면 아침은 점심의 절반이 안 되고, 주말 하루는 평일 하루의 절반입니다." },
       wage: { title: "시급 가정", text: "구인 경쟁을 반영해 최저임금(10,320원)보다 높은 11,000원으로 가정합니다. 보험·퇴직 적립은 월 원장에서 별도 가산하며 주휴수당은 따로 산출하지 않습니다." },
     },
   },
   {
     id: "euljiro",
-    // 낮에는 인쇄골목 직장인, 밤에는 힙지로 — 저녁 장사가 진짜인 상권.
+    // 인쇄골목 직장인의 상권 — 커피는 평일 점심에 몰리고, 저녁의 힙지로는 술집 차지다.
     phases: [
-      { id: "morning", until: 660, label: "ALLEY MORNING", korean: "골목의 아침", rate: 7 },
-      { id: "lunchbreak", until: 780, label: "LUNCH LINE", korean: "백반집에 줄 서는 시간", rate: 6.5 },
-      { id: "postlunch", until: 900, label: "AFTER-LUNCH", korean: "식후 커피 러시", rate: 2.6, busy: true },
-      { id: "afternoon", until: 1080, label: "ALLEY WALK", korean: "골목 탐방 시간", rate: 4.5 },
-      { id: "night", until: 1290, label: "HIP-JIRO NIGHT", korean: "힙지로의 밤", rate: 2.6, busy: true },
-      { id: "late", until: 1441, label: "LATE ALLEY", korean: "심야 골목", rate: 5 },
+      { id: "morning", until: 660, label: "ALLEY MORNING", korean: "인쇄골목 오전 커피", rate: 4.5 },
+      { id: "lunch", until: 840, label: "LUNCH RUSH", korean: "점심시간 커피 러시", rate: 2.4, busy: true },
+      { id: "afternoon", until: 1020, label: "ALLEY WALK", korean: "골목 탐방 시간", rate: 4.5 },
+      { id: "night", until: 1260, label: "HIP-JIRO NIGHT", korean: "힙지로의 밤 — 손님은 술집으로", rate: 6 },
+      { id: "late", until: 1441, label: "LATE ALLEY", korean: "심야 골목", rate: 8 },
     ],
     weekendPhases: [
-      { id: "morning", until: 840, label: "SLOW MORNING", korean: "조용한 오전", rate: 7 },
-      { id: "afternoon", until: 1080, label: "ALLEY TOUR", korean: "골목 나들이", rate: 3.5, busy: true },
-      { id: "night", until: 1290, label: "HIP-JIRO NIGHT", korean: "힙지로의 밤", rate: 2.4, busy: true },
-      { id: "late", until: 1441, label: "LATE ALLEY", korean: "심야 골목", rate: 5 },
+      { id: "morning", until: 660, label: "SLOW MORNING", korean: "조용한 오전", rate: 7 },
+      { id: "lunch", until: 840, label: "ALLEY TOUR", korean: "골목 나들이 점심", rate: 3, busy: true },
+      { id: "afternoon", until: 1020, label: "ALLEY WALK", korean: "골목 탐방 시간", rate: 4.5 },
+      { id: "night", until: 1260, label: "HIP-JIRO NIGHT", korean: "힙지로의 밤 — 손님은 술집으로", rate: 6 },
+      { id: "late", until: 1441, label: "LATE ALLEY", korean: "심야 골목", rate: 8 },
     ],
     number: "02",
     name: "을지로 힙지로",
     shortName: "을지로",
-    tagline: "낮은 인쇄소, 밤은 골목 카페",
-    description: "공구상가 골목에 숨은 카페들. 평일은 오피스, 저녁과 주말은 레트로 감성을 찾는 MZ가 온다. 간판이 안 보여도 찾아오는 동네 — 대신 못 찾으면 그냥 지나간다.",
-    traffic: [16, 42, 38, 30, 44, 78, 70, 48, 52, 60, 72, 88, 100, 92, 78, 58, 36],
+    tagline: "점심엔 커피, 밤엔 술집 골목",
+    description: "공구상가 골목에 숨은 카페들. 커피 손님은 평일 점심 직장인이 받치고, 저녁의 힙지로는 술집 차지다. 간판이 안 보여도 찾아오는 동네 — 대신 못 찾으면 그냥 지나간다.",
     mix: { office_worker: 38, cafe_studier: 8, mz_hotple: 34, local_resident: 8, delivery_customer: 12 },
     lease: { deposit: 2800, keyMoney: 2000, monthlyRent: 300, fitout: 700 },
     hourlyWage: 10500,
-    weekday: 1.0,
-    weekend: 0.95,
     competition: 72,
     deliveryDemand: 40,
     visibility: 52,
     color: "#8362b1",
     icon: "◫",
-    tags: ["레트로", "골목", "저녁", "감성"],
+    tags: ["레트로", "골목", "점심", "감성"],
     warning: "가시성이 낮아 초반 인지도 싸움이 깁니다. 대신 발견의 재미가 단골을 만듭니다.",
     research: {
       rent: { title: "계약 메모", text: "골목 2층 자리를 가정합니다. 간판 규제로 노출 간판을 못 다는 자리가 많습니다." },
-      sales: { title: "매출 메모", text: "평일 낮은 직장인, 저녁·주말은 골목 탐방 손님입니다. SNS에 알려진 집은 주말 매출이 크게 뜁니다." },
+      sales: { title: "매출 메모", text: "평일 점심 직장인이 매출을 받칩니다. 서울시 커피-음료 결제 건수로 보면 저녁 커피는 점심의 4분의 1 남짓이고, 주말 하루는 평일 하루의 절반입니다." },
       wage: { title: "시급 가정", text: "야간 마감 인력 구하기가 어렵다는 가정으로 10,500원을 씁니다(2026 최저임금 10,320원)." },
     },
   },
   {
     id: "seongsu",
-    // 카페 투어 상권 — 평일 오후와 저녁, 주말은 하루 종일이 피크다.
+    // 카페 투어 상권 — 그래도 커피 결제는 평일 점심이 가장 많고, 오후 카페 투어가 뒤를 받친다.
     phases: [
-      { id: "open", until: 720, label: "SLOW OPEN", korean: "느긋한 오픈", rate: 7 },
-      { id: "lunchbreak", until: 810, label: "LUNCH BREAK", korean: "점심 식사 중", rate: 6 },
-      { id: "tour", until: 1020, label: "CAFE TOUR", korean: "카페 투어의 오후", rate: 3, busy: true },
-      { id: "dessert", until: 1230, label: "DESSERT TIME", korean: "저녁 디저트 시간", rate: 3, busy: true },
-      { id: "close", until: 1441, label: "WIND DOWN", korean: "마감 무드", rate: 6 },
+      { id: "open", until: 660, label: "SLOW OPEN", korean: "느긋한 오픈", rate: 5 },
+      { id: "lunch", until: 840, label: "LUNCH RUSH", korean: "점심시간 커피 러시", rate: 2.4, busy: true },
+      { id: "tour", until: 1020, label: "CAFE TOUR", korean: "카페 투어의 오후", rate: 3.5 },
+      { id: "dessert", until: 1260, label: "EVENING MOOD", korean: "저녁 감성", rate: 6 },
+      { id: "close", until: 1441, label: "WIND DOWN", korean: "마감 무드", rate: 8 },
     ],
     weekendPhases: [
-      { id: "openrun", until: 660, label: "OPEN RUN", korean: "오픈런 대기", rate: 6 },
-      { id: "brunch", until: 780, label: "BRUNCH WAIT", korean: "브런치 웨이팅", rate: 2.6, busy: true },
-      { id: "tour", until: 1080, label: "TOUR PEAK", korean: "카페 투어 피크", rate: 2.2, busy: true },
-      { id: "dessert", until: 1260, label: "EVENING MOOD", korean: "저녁 감성", rate: 3 },
-      { id: "close", until: 1441, label: "WIND DOWN", korean: "마감 무드", rate: 6 },
+      { id: "openrun", until: 660, label: "OPEN RUN", korean: "오픈런 대기", rate: 5 },
+      { id: "brunch", until: 840, label: "BRUNCH WAIT", korean: "브런치 웨이팅", rate: 2.6, busy: true },
+      { id: "tour", until: 1020, label: "CAFE TOUR", korean: "카페 투어의 오후", rate: 3.5 },
+      { id: "dessert", until: 1260, label: "EVENING MOOD", korean: "저녁 감성", rate: 6 },
+      { id: "close", until: 1441, label: "WIND DOWN", korean: "마감 무드", rate: 8 },
     ],
     number: "03",
     name: "성수동 카페거리",
     shortName: "성수동",
     tagline: "서울 카페 씬의 최전선",
     description: "공장 개조 카페의 성지. 한 집 건너 카페고, 권리금은 화제성을 먹고 자란다. 재방문보다 첫 방문이 많은 동네.",
-    traffic: [8, 15, 18, 22, 32, 50, 58, 66, 78, 86, 92, 100, 96, 88, 76, 60, 40],
     mix: { office_worker: 14, cafe_studier: 10, mz_hotple: 52, local_resident: 12, delivery_customer: 12 },
     lease: { deposit: 3300, keyMoney: 4200, monthlyRent: 380, fitout: 850 },
     hourlyWage: 10700,
-    weekday: 0.85,
-    weekend: 1.55,
     competition: 82,
     deliveryDemand: 38,
     visibility: 86,
     color: "#e05d2d",
     icon: "✦",
-    tags: ["인스타", "주말", "시그니처", "첫방문"],
+    tags: ["인스타", "점심", "시그니처", "첫방문"],
     warning: "비주얼 없는 메뉴는 존재하지 않는 것과 같습니다. 대신 유행이 지나면 권리금부터 빠집니다.",
     research: {
       rent: { title: "계약 메모", text: "권리금이 유행을 따라 움직입니다. 화제성이 꺼지면 권리금부터 빠집니다." },
-      sales: { title: "매출 메모", text: "주말 하루가 평일 이틀치라는 가정입니다. 시그니처 메뉴가 객단가를 끌어올립니다." },
+      sales: { title: "매출 메모", text: "서울시 커피-음료 결제 건수로 보면 주말 하루는 평일 하루의 절반 남짓이고, 점심(11~14시)이 가장 붐빕니다. 시그니처 메뉴가 객단가를 끌어올립니다." },
       wage: { title: "시급 가정", text: "라떼아트 가능 바리스타에 웃돈이 붙는다는 가정으로 10,700원을 씁니다(2026 최저임금 10,320원)." },
     },
   },
   {
     id: "sinchon",
-    // 대학가 — 공강과 카공이 하루를 정한다. 학식 시간에는 아무도 안 온다.
+    // 대학가 — 공강과 카공이 하루를 정한다. 점심부터 오후 5시까지 고르게 붐빈다.
     phases: [
-      { id: "gap", until: 720, label: "CLASS GAP", korean: "공강 커피", rate: 4.5 },
-      { id: "lunchbreak", until: 780, label: "CAFETERIA", korean: "학식 시간 — 한산", rate: 7 },
-      { id: "study", until: 1050, label: "STUDY PEAK", korean: "카공 피크", rate: 2.8, busy: true },
-      { id: "evening", until: 1260, label: "MEET-UP", korean: "저녁 모임", rate: 3.4 },
-      { id: "late", until: 1441, label: "LATE STUDY", korean: "심야 카공", rate: 5 },
+      { id: "gap", until: 660, label: "CLASS GAP", korean: "공강 커피", rate: 4.5 },
+      { id: "lunch", until: 840, label: "LUNCH RUSH", korean: "점심 공강 러시", rate: 2.4, busy: true },
+      { id: "study", until: 1020, label: "STUDY PEAK", korean: "카공 피크", rate: 2.8, busy: true },
+      { id: "evening", until: 1260, label: "MEET-UP", korean: "저녁 모임", rate: 3.6 },
+      { id: "late", until: 1441, label: "LATE STUDY", korean: "심야 카공", rate: 6 },
     ],
     weekendPhases: [
-      { id: "morning", until: 840, label: "EMPTY CAMPUS", korean: "조용한 캠퍼스", rate: 8 },
-      { id: "afternoon", until: 1140, label: "MEETING SPOT", korean: "약속 상권의 오후", rate: 4 },
-      { id: "evening", until: 1441, label: "WEEKEND EVE", korean: "주말 저녁", rate: 5 },
+      { id: "morning", until: 660, label: "EMPTY CAMPUS", korean: "조용한 캠퍼스", rate: 7 },
+      { id: "lunch", until: 840, label: "WEEKEND LUNCH", korean: "주말 점심 약속", rate: 2.8, busy: true },
+      { id: "afternoon", until: 1020, label: "MEETING SPOT", korean: "약속 상권의 오후", rate: 3, busy: true },
+      { id: "evening", until: 1260, label: "WEEKEND EVE", korean: "주말 저녁", rate: 4 },
+      { id: "late", until: 1441, label: "LATE NIGHT", korean: "늦은 밤", rate: 6 },
     ],
     number: "04",
     name: "신촌 대학가",
     shortName: "신촌",
     tagline: "회전이냐 단골이냐, 카공의 딜레마",
     description: "대학생과 스터디족의 동네. 객단가는 낮지만 수요가 꾸준하고 시험기간엔 자리가 없다. 콘센트 개수가 회전율을 결정하는 유일한 상권.",
-    traffic: [12, 24, 30, 35, 48, 62, 58, 66, 74, 82, 88, 95, 100, 90, 78, 64, 46],
     mix: { office_worker: 10, cafe_studier: 46, mz_hotple: 18, local_resident: 14, delivery_customer: 12 },
     lease: { deposit: 2200, keyMoney: 1400, monthlyRent: 240, fitout: 650 },
     hourlyWage: 10320,
-    weekday: 1.05,
-    weekend: 0.75,
     competition: 74,
     deliveryDemand: 58,
     visibility: 72,
@@ -516,31 +505,29 @@ export const DISTRICTS = [
   },
   {
     id: "gangdong",
-    // 주거 상권 — 등원길과 브런치, 하교 간식. 저녁은 집밥의 시간이다.
+    // 주거 상권 — 등원길과 점심 브런치, 오후 유모차. 주말(특히 일요일) 하루가 평일보다 훨씬 붐빈다.
     phases: [
       { id: "morning", until: 660, label: "SCHOOL RUN", korean: "등원길 커피", rate: 4 },
-      { id: "lunchbreak", until: 780, label: "HOME LUNCH", korean: "점심 식사 중", rate: 7 },
-      { id: "brunch", until: 960, label: "STROLLER HOUR", korean: "유모차 브런치", rate: 3, busy: true },
-      { id: "snack", until: 1140, label: "AFTER SCHOOL", korean: "하교 간식 시간", rate: 4 },
-      { id: "evening", until: 1441, label: "DINNER AT HOME", korean: "저녁 한산", rate: 7 },
+      { id: "brunch", until: 840, label: "BRUNCH", korean: "브런치·점심 커피", rate: 2.4, busy: true },
+      { id: "stroller", until: 1020, label: "STROLLER HOUR", korean: "유모차 오후", rate: 3, busy: true },
+      { id: "snack", until: 1260, label: "AFTER SCHOOL", korean: "하교·저녁 장보기", rate: 5 },
+      { id: "evening", until: 1441, label: "DINNER AT HOME", korean: "저녁 한산", rate: 8 },
     ],
     weekendPhases: [
-      { id: "walk", until: 720, label: "MORNING WALK", korean: "주말 아침 산책", rate: 4 },
-      { id: "brunch", until: 960, label: "FAMILY BRUNCH", korean: "가족 브런치", rate: 2.8, busy: true },
-      { id: "afternoon", until: 1200, label: "SLOW TOWN", korean: "동네의 오후", rate: 4.5 },
-      { id: "evening", until: 1441, label: "QUIET EVE", korean: "저녁", rate: 6 },
+      { id: "walk", until: 660, label: "MORNING WALK", korean: "주말 아침 산책", rate: 4 },
+      { id: "brunch", until: 840, label: "FAMILY BRUNCH", korean: "가족 브런치", rate: 2.4, busy: true },
+      { id: "afternoon", until: 1020, label: "FAMILY AFTERNOON", korean: "가족 나들이 오후", rate: 3, busy: true },
+      { id: "evening", until: 1260, label: "SLOW TOWN", korean: "동네의 저녁", rate: 5 },
+      { id: "late", until: 1441, label: "QUIET EVE", korean: "조용한 밤", rate: 8 },
     ],
     number: "05",
     name: "강동 주거단지",
     shortName: "강동",
     tagline: "주민은 가장 많고, 점포당 매출은 가장 얇은 동네",
-    description: "대단지 아파트 상가. 오전 브런치 주민과 오후 유모차 부대, 저녁엔 디저트 배달이 돈다. 화려하지 않지만 재방문이 쌓이는 동네.",
-    traffic: [22, 40, 46, 42, 55, 64, 58, 62, 70, 66, 60, 72, 85, 100, 80, 58, 40],
+    description: "대단지 아파트 상가. 평일엔 등원길·점심 브런치·오후 유모차 손님이 오고, 주말 하루 손님은 평일의 두 배가 넘는다. 화려하지 않지만 재방문이 쌓이는 동네.",
     mix: { office_worker: 10, cafe_studier: 10, mz_hotple: 6, local_resident: 52, delivery_customer: 22 },
     lease: { deposit: 1800, keyMoney: 800, monthlyRent: 190, fitout: 600 },
     hourlyWage: 10320,
-    weekday: 0.95,
-    weekend: 1.3,
     competition: 52,
     deliveryDemand: 88,
     visibility: 60,
@@ -550,7 +537,7 @@ export const DISTRICTS = [
     warning: "첫 달 화제성은 없습니다. 일관된 맛과 청결이 유일한 마케팅입니다.",
     research: {
       rent: { title: "계약 메모", text: "대단지 아파트 상가 1층을 가정합니다. 권리금이 낮은 대신 화제성도 없습니다." },
-      sales: { title: "매출 메모", text: "오전 브런치와 하교 시간, 저녁 디저트 배달이 매출을 받칩니다. 재방문이 쌓여야 버팁니다." },
+      sales: { title: "매출 메모", text: "서울시 커피-음료 결제 건수로 보면 점심(11~14시)이 가장 붐비고, 주말 하루 손님이 평일 하루의 두 배가 넘습니다. 재방문이 쌓여야 버팁니다." },
       wage: { title: "시급 가정", text: "오전 근무 지원이 꾸준하다는 가정으로 2026 최저임금 10,320원을 씁니다." },
     },
   },
@@ -561,14 +548,20 @@ export const DISTRICTS = [
 // 보증금: 월세 10개월치(상가 계약 관행 가정). 권리금·인테리어는 게임 가정 그대로.
 // 경쟁: 행정동 커피-음료 점포 수를 5개 상권 안에서 50~90으로 환산.
 // 수요: 기준 매장(스페셜티·18석)의 연평균 월매출이 '행정동 점포당 실제 월매출 × STORE_SCALE'이 되도록 맞춘 계수.
+// 손님 흐름(traffic): 커피-음료 시간대별 결제 건수(분기)를 행정동 생활인구(최근 28일)의 시간별 모양으로 나눈 값. 가장 붐비는 시간 = 100.
 export const LEASE_RULE = { basePyeong: LEASE_BASE_PYEONG, depositMonths: 10, upperFloorDistricts: ["euljiro"] };
 export const STORE_SCALE = 1; // 기준 매장(스페셜티·12평·18석)을 그 동네 평균 점포로 본다(규모 보정 없음)
-const DEMAND_INDEX = { gangnam: 1.693, euljiro: 0.428, seongsu: 0.304, sinchon: 0.983, gangdong: 0.302 }; // tools/calibrate.mjs로 산출 (2026 2Q)
+const DEMAND_INDEX = { gangnam: 1.527, euljiro: 0.625, seongsu: 0.449, sinchon: 0.944, gangdong: 0.377 }; // tools/calibrate.mjs로 산출 (2026 2Q, v6 실제 손님 흐름·평일/주말 비)
 const storeCounts = DISTRICTS.map((district) => PUBLIC_DISTRICTS[district.id].area.stores);
 for (const district of DISTRICTS) {
   const area = PUBLIC_DISTRICTS[district.id].area;
   const upper = LEASE_RULE.upperFloorDistricts.includes(district.id);
   district.public = { ...PUBLIC_DISTRICTS[district.id], rentFloor: upper ? "1층 외" : "1층" };
+  district.traffic = PUBLIC_DISTRICTS[district.id].traffic;
+  // 평일·주말 손님: 커피-음료 하루 결제 건수 비(주말 ÷ 평일). 한 주 평균이 1이 되게 나눈다.
+  const weekendRatio = PUBLIC_DISTRICTS[district.id].weekendRatio;
+  district.weekday = 7 / (5 + 2 * weekendRatio);
+  district.weekend = weekendRatio * district.weekday;
   district.lease.monthlyRent = Math.round(((upper ? area.rentUpperFloor : area.rentFirstFloor) * LEASE_RULE.basePyeong) / 10000);
   district.lease.deposit = district.lease.monthlyRent * LEASE_RULE.depositMonths;
   district.competition = Math.round(50 + 40 * (area.stores - Math.min(...storeCounts)) / (Math.max(...storeCounts) - Math.min(...storeCounts)));

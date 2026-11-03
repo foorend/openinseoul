@@ -36,10 +36,16 @@ test("anonymous learning results validate, deduplicate and separate knowledge fr
   assert.deepEqual(validateLearning({ ...complete, decisions: [day] }).decisions, [day]);
   assert.deepEqual(validateLearning(complete).decisions, []);
   assert.throws(() => validateLearning({ ...complete, decisions: [{ ...day, decisions: ["x".repeat(81)] }] }));
+  // 리그 링크 조건과 시작 시각: 없으면 null, 있으면 알려진 조건·업데이트보다 이른 시각만
+  assert.equal(validateLearning(complete).rule, null);
+  assert.equal(validateLearning(complete).startedAt, null);
+  assert.deepEqual([validateLearning({ ...complete, rule: "R1", startedAt: 1 }).rule, validateLearning({ ...complete, rule: "R1", startedAt: 1 }).startedAt], ["R1", 1]);
+  for (const patch of [{ rule: "R9" }, { rule: "__proto__" }, { startedAt: 3 }, { startedAt: "1" }, { startedAt: -1 }]) assert.throws(() => validateLearning({ ...complete, ...patch }));
   const csv = learningCsv([{ ...complete, classCode: "-CAFE" }]);
   assert(csv.startsWith("\uFEFF"));
   assert(csv.includes("netProfitManwon"));
   assert(csv.includes('"\'-CAFE"'));
   assert(csv.includes('"-100"'));
   assert(!csv.includes("DO NOT EXPORT"));
+  assert(learningCsv([{ ...complete, rule: "R2", startedAt: 0 }]).includes('"R2","1970-01-01T00:00:00.000Z"'));
 });

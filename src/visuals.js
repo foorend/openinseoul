@@ -1189,11 +1189,11 @@ const BUSINESS_ART = {
     ctx.beginPath();
     ctx.arc(w * 0.28, h * 0.62, 13, 0, Math.PI * 2);
     ctx.fill();
-    const flat = [0.09, 0.09, 0.09, 0.19, 0.19];
+    const flat = [0.1, 0.1, 0.1, 0.2, 0.2];
     flat.forEach((rate, i) => {
       const bx = w * 0.46 + i * (w * 0.1);
       const bh = h * 0.1 + rate * h * 0.72;
-      ctx.fillStyle = rate > 0.1 ? alpha(PALETTE.copper, 0.85) : PALETTE.jade;
+      ctx.fillStyle = rate > 0.15 ? alpha(PALETTE.copper, 0.85) : PALETTE.jade;
       roundRect(ctx, bx, h * 0.78 - bh, w * 0.07, bh, 2);
       ctx.fill();
       ctx.fillStyle = PALETTE.muted;
@@ -1201,7 +1201,7 @@ const BUSINESS_ART = {
       ctx.textAlign = "center";
       ctx.fillText(`${Math.round(rate * 100)}%`, bx + w * 0.035, h * 0.78 - bh - 6);
     });
-    caption(ctx, w, "2억까지 9% 평평", PALETTE.jade);
+    caption(ctx, w, "2억까지 10% 평평", PALETTE.jade);
   },
 };
 
@@ -1291,7 +1291,7 @@ const REGISTRY = {
   equipment: EQUIPMENT_ART,
 };
 
-import { artReady, coverDraw } from "./art.js?release=20261026c";
+import { artReady, coverDraw } from "./art.js?release=20261103a";
 
 export function drawIllustration(ctx, w, h, kind, id, time, extra) {
   ctx.clearRect(0, 0, w, h);

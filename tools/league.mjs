@@ -6,38 +6,45 @@ import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { GAME_CONFIG } from "../src/data.js";
 import { classCode, validateLearning } from "../src/learning.js";
+import { excessProfit, leagueRule, ruleChecks } from "../src/league.js";
 
-// 연 순이익(만원)에서 사장이 일한 시간을 최저임금으로 쳐서 뺀 값(만원). 사장 노동을 공짜로 치지 않는다.
-export function excessProfit(row) {
-  return row.netProfit - (row.ownerHours * GAME_CONFIG.minimumWage) / 10000;
+export { excessProfit };
+
+// 라운드 기간(한국 시간, 시작일 0시 ~ 종료일 24시) 안에 시작한 판인가
+function startedInRound(row, round) {
+  if (!round.start) return true;
+  const from = Date.parse(`${round.start}T00:00:00+09:00`);
+  const to = Date.parse(`${round.end}T00:00:00+09:00`) + 24 * 3600 * 1000;
+  return row.startedAt != null && row.startedAt >= from && row.startedAt < to;
 }
 
-// 라운드 조건: 같은 수업 코드, 12개월 완주, 지정 상권·업태, 사장 노동시간 범위
+// 라운드 조건: 같은 수업 코드, 리그 링크(rule)로 시작, 12개월 완주, 라운드 기간 안에 시작, 조건표(src/league.js)의 상권·업태·사장 노동시간.
+// rule이 없는 판은 사장 근무 잠금 없이 한 판이다(피크 + 최소 편성도 연 3,650시간이라 시간만으로는 못 거른다).
 export function eligible(row, round) {
-  if (row.classCode !== classCode(round.code) || !row.completed) return false;
-  if (round.district && row.district !== round.district) return false;
-  if (round.formats && !round.formats.includes(row.format)) return false;
-  if (round.excludeFormats?.includes(row.format)) return false;
-  if (round.minOwnerHours != null && row.ownerHours < round.minOwnerHours) return false;
-  if (round.maxOwnerHours != null && row.ownerHours > round.maxOwnerHours) return false;
-  return true;
+  const rule = leagueRule(round.rule);
+  if (!rule) throw new Error(`라운드 ${round.id}의 rule이 src/league.js에 없습니다: ${round.rule}`);
+  if (row.classCode !== classCode(round.code) || row.rule !== round.rule || !row.completed || !startedInRound(row, round)) return false;
+  return ruleChecks(rule, row).every((check) => check.ok);
 }
 
 // 참가자마다 조건을 지킨 완주 기록 중 가장 좋은 1건. 같은 값이면 같은 순위(1, 2, 2, 4…).
+// first: 조건을 지킨 완주 중 가장 먼저 시작한 판의 점수(연습 효과를 뺀 참고 기록)
 export function rankRound(entries, round) {
   const best = new Map();
+  const first = new Map();
   const attempts = new Map();
   for (const { name, row } of entries) {
     attempts.set(name, (attempts.get(name) ?? 0) + 1);
     if (!eligible(row, round)) continue;
     const score = excessProfit(row);
     if (!best.has(name) || score > best.get(name).score) best.set(name, { name, row, score });
+    if (!first.has(name) || row.startedAt < first.get(name).startedAt) first.set(name, { startedAt: row.startedAt, score });
   }
   const sorted = [...best.values()].sort((a, b) => b.score - a.score);
   let rank = 0;
   return sorted.map((item, index) => {
     if (index === 0 || item.score !== sorted[index - 1].score) rank = index + 1;
-    return { ...item, rank, attempts: attempts.get(item.name) };
+    return { ...item, rank, attempts: attempts.get(item.name), firstScore: first.get(item.name).score };
   });
 }
 
@@ -72,14 +79,14 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const entries = readEntries(dir);
     const ranked = rankRound(entries, round);
     console.log(`\n## ${round.id} · ${round.title} (참가 ${ranked.length}명)\n`);
-    console.log("| 순위 | 닉네임 | 최저임금 초과 이익 | 사장 시급(최저임금 배수) | 사장 노동 | 재도전 |\n|---:|---|---:|---:|---:|---:|");
+    console.log("| 순위 | 닉네임 | 최저임금 초과 이익 | 첫 판 | 사장 시급(최저임금 배수) | 사장 노동 | 재도전 |\n|---:|---|---:|---:|---:|---:|---:|");
     for (const item of ranked) {
-      console.log(`| ${item.rank} | ${item.name} | ${won(item.score)} | ${Math.round(item.row.hourlyWon).toLocaleString("ko-KR")}원 (${(item.row.hourlyWon / GAME_CONFIG.minimumWage).toFixed(2)}배) | ${Math.round(item.row.ownerHours).toLocaleString("ko-KR")}시간 | ${item.attempts - 1}회 |`);
+      console.log(`| ${item.rank} | ${item.name} | ${won(item.score)} | ${won(item.firstScore)} | ${Math.round(item.row.hourlyWon).toLocaleString("ko-KR")}원 (${(item.row.hourlyWon / GAME_CONFIG.minimumWage).toFixed(2)}배) | ${Math.floor(item.row.ownerHours).toLocaleString("ko-KR")}시간 | ${item.attempts - 1}회 |`);
       total.set(item.name, (total.get(item.name) ?? 0) + roundPoints(item.rank));
     }
     // 조건을 못 지킨 참가자도 조용히 빼지 않고 참고 기록으로 알린다
     const outside = [...new Set(entries.map((entry) => entry.name))].filter((name) => !ranked.some((item) => item.name === name));
-    if (outside.length) console.log(`\n조건 밖이라 순위에서 뺀 참가자(참고 기록): ${outside.join(", ")}`);
+    if (outside.length) console.log(`\n조건·기간 밖이라 순위에서 뺀 참가자(참고 기록): ${outside.join(", ")}`);
   }
   console.log("\n## 누적 포인트\n\n| 닉네임 | 포인트 |\n|---|---:|");
   for (const [name, points] of [...total].sort((a, b) => b[1] - a[1])) console.log(`| ${name} | ${points} |`);

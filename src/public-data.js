@@ -6,12 +6,18 @@ export const PUBLIC_META = {
   "industryCode": "CS100010",
   "quarter": "2026년 2분기",
   "referenceDate": "2026-06-30",
-  "fetchedAt": "2026-10-15",
+  "fetchedAt": "2026-11-03",
   "units": {
     "rent": "3.3㎡당 월환산임대료(원, 보증금 환산 포함)",
     "sales": "점포당 월평균 매출(원, 분기 3개월 ÷ 3)",
     "population": "1ha당 명",
     "rates": "%"
+  },
+  "flow": {
+    "provider": "서울 열린데이터광장 「서울시 상권분석서비스(추정매출-행정동)」·「행정동 단위 서울 생활인구(내국인)」",
+    "url": "https://data.seoul.go.kr/",
+    "salesQuarter": "2026년 2분기",
+    "populationPeriod": "2026-07-04~2026-07-31"
   }
 };
 export const SEOUL_AVERAGE = {"stores": 27351, "franchiseStores": 6837, "openRate": 3.8, "closeRate": 3.6, "survival1y": 82.1, "survival3y": 49.4, "survival5y": 35.0, "survival3yBase": 6418, "operatingYears": 3.05, "salesPerStoreMonthly": 9491876, "floatingPerHa": 37818, "residentPerHa": 155, "workerPerHa": 69, "rentFirstFloor": 165428, "rentUpperFloor": 128705};
@@ -54,7 +60,28 @@ export const PUBLIC_DISTRICTS = {
       "workerPerHa": 273,
       "rentFirstFloor": 233767,
       "rentUpperFloor": 171454
-    }
+    },
+    "traffic": [
+      28,
+      36,
+      45,
+      49,
+      96,
+      99,
+      100,
+      50,
+      49,
+      47,
+      36,
+      33,
+      29,
+      26,
+      12,
+      11,
+      9
+    ],
+    "weekendRatio": 0.52,
+    "ticket": 9540
   },
   "euljiro": {
     "gu": "중구",
@@ -94,7 +121,28 @@ export const PUBLIC_DISTRICTS = {
       "workerPerHa": 407,
       "rentFirstFloor": 271766,
       "rentUpperFloor": 265623
-    }
+    },
+    "traffic": [
+      31,
+      50,
+      61,
+      66,
+      96,
+      99,
+      100,
+      49,
+      48,
+      46,
+      33,
+      28,
+      24,
+      22,
+      4,
+      3,
+      2
+    ],
+    "weekendRatio": 0.52,
+    "ticket": 8359
   },
   "seongsu": {
     "gu": "성동구",
@@ -135,7 +183,28 @@ export const PUBLIC_DISTRICTS = {
       "workerPerHa": 44,
       "rentFirstFloor": 151705,
       "rentUpperFloor": 122358
-    }
+    },
+    "traffic": [
+      33,
+      40,
+      46,
+      49,
+      92,
+      96,
+      100,
+      61,
+      61,
+      60,
+      31,
+      27,
+      24,
+      22,
+      2,
+      2,
+      2
+    ],
+    "weekendRatio": 0.56,
+    "ticket": 8754
   },
   "sinchon": {
     "gu": "서대문구",
@@ -175,7 +244,28 @@ export const PUBLIC_DISTRICTS = {
       "workerPerHa": 20,
       "rentFirstFloor": 160891,
       "rentUpperFloor": 118003
-    }
+    },
+    "traffic": [
+      31,
+      36,
+      40,
+      42,
+      95,
+      97,
+      100,
+      88,
+      85,
+      81,
+      68,
+      65,
+      63,
+      60,
+      22,
+      20,
+      19
+    ],
+    "weekendRatio": 0.78,
+    "ticket": 7054
   },
   "gangdong": {
     "gu": "강동구",
@@ -215,6 +305,27 @@ export const PUBLIC_DISTRICTS = {
       "workerPerHa": 21,
       "rentFirstFloor": 146850,
       "rentUpperFloor": 118622
-    }
+    },
+    "traffic": [
+      57,
+      56,
+      55,
+      54,
+      100,
+      99,
+      97,
+      77,
+      77,
+      79,
+      34,
+      37,
+      38,
+      38,
+      3,
+      3,
+      3
+    ],
+    "weekendRatio": 2.39,
+    "ticket": 8263
   }
 };

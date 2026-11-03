@@ -1,6 +1,6 @@
-import { clamp, phaseAt } from "./sim.js?release=20261026c";
-import { figure, glowDot, grain, lightCone, vignette } from "./visuals.js?release=20261026c";
-import { loadArt, artReady, drawBackplate, drawFigure, figureKeyFor, drawTableProp, coverDraw, ANCHOR } from "./art.js?release=20261026c";
+import { clamp, phaseAt } from "./sim.js?release=20261103a";
+import { figure, glowDot, grain, lightCone, vignette } from "./visuals.js?release=20261103a";
+import { loadArt, artReady, drawBackplate, drawFigure, figureKeyFor, drawTableProp, coverDraw, ANCHOR } from "./art.js?release=20261103a";
 
 loadArt();
 
@@ -595,31 +595,26 @@ export class GameScene {
     this.floaters.push({ x, y, text, tone, size, life: size > 16 ? 2.4 : 1.6 });
   }
 
-  // 캔버스 클릭 → 손님 또는 테이블
+  // 캔버스 클릭 → 가장 가까운 손님 또는 테이블
   pick(cssX, cssY) {
     const { scale = 1, offsetX = 0, offsetY = 0 } = this.view;
     const x = (cssX - offsetX) / scale;
     const y = (cssY - offsetY) / scale;
-    let bestTable = null;
-    let bestTableDist = 42;
-    for (const drawn of this.drawnTables) {
-      const dist = Math.hypot(drawn.x - x, drawn.y - y);
-      if (dist < bestTableDist) {
-        bestTableDist = dist;
-        bestTable = drawn;
-      }
-    }
-    if (bestTable) return { kind: "table", ...bestTable, sceneX: x, sceneY: y };
+    // 휴대폰에서는 장면이 0.25배쯤으로 줄어든다. 판정 반지름은 화면에서 22px(지름 44px) 아래로 내리지 않는다.
+    const minReach = 22 / scale;
     let best = null;
-    let bestDist = 44;
-    for (const drawn of this.drawnAgents) {
-      const dist = Math.hypot(drawn.x - x, drawn.y - (y + 30));
-      if (dist < bestDist) {
+    let bestDist = Infinity;
+    // 판정 영역은 세로 선분(top~bottom)에서 reach 안. 거리가 같으면 나중에 그린(위에 보이는) 쪽.
+    const consider = (kind, drawn, top, bottom, reach) => {
+      const dist = Math.hypot(drawn.x - x, y < top ? top - y : y > bottom ? y - bottom : 0);
+      if (dist < Math.max(reach, minReach) && dist <= bestDist) {
         bestDist = dist;
-        best = drawn;
+        best = { kind, ...drawn };
       }
-    }
-    return best ? { kind: "agent", ...best, sceneX: x, sceneY: y } : null;
+    };
+    for (const drawn of this.drawnTables) consider("table", drawn, drawn.y, drawn.y, 42);
+    for (const drawn of this.drawnAgents) consider("agent", drawn, drawn.hitTop, drawn.y + 30, 44);
+    return best ? { ...best, sceneX: x, sceneY: y } : null;
   }
 
   draw(snapshot, deltaSeconds = 0.016) {
@@ -1678,7 +1673,8 @@ export class GameScene {
         }
       }
       ctx.restore();
-      this.drawnAgents.push({ id: agent.id, x, y: y - 30, agent, background });
+      // 누를 수 있는 높이: 발끝부터 머리 위 감정 칩까지(아래 drawEmotionChip과 같은 높이)
+      this.drawnAgents.push({ id: agent.id, x, y: y - 30, hitTop: y - (artReady("bg") ? (seated ? 160 : 205) * scale : 72), agent, background });
 
       if (chip && !background) drawEmotionChip(ctx, x, y - (artReady("bg") ? (seated ? 160 : 205) * scale : 72), chip, this.time + (agent.randomKey % 10));
       if (agent.bubble && !background && ["leaving", "eating", "pickup"].includes(agent.state)) {

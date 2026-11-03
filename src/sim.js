@@ -25,7 +25,7 @@ import {
   LOAN_ANNUAL_RATE,
   MONTHLY_RATES,
   getById,
-} from "./data.js?release=20261026c";
+} from "./data.js?release=20261103a";
 
 const FORMAT_FIT = {
   solo_cafe: { office_worker: 1, cafe_studier: 0.7, mz_hotple: 0.55, local_resident: 0.82, delivery_customer: 0.6 },
@@ -221,6 +221,10 @@ function makeEmptyMetrics(openHour = 10, closeHour = 23) {
     platformCost: 0,
     wasteCost: 0,
     actionCost: 0,
+    // 월 합계는 대표일을 영업일 수만큼 곱한다. 그날 한 번 생긴 돈은 따로 적어 한 번(매주는 4번)만 센다(campaign.js).
+    oneOffRevenue: 0,
+    weeklyRevenue: 0,
+    oneOffCost: 0,
     taxCost: 0,
     utilityCost: 0,
     ownerMinutes: 0,
@@ -402,7 +406,6 @@ export class RestaurantSimulation {
     this.ownerInterventionMinutes = 0;
     this.ownerMinutesTotal = 0;
     this.lastRepeatIntent = 0;
-    this.chargedDay = null;
     this.chargedAmount = 0;
     // 자동(🤖)이면 사장이 병목을 보고 스스로 자리를 옮긴다. 플레이어가 자리를 찍으면 꺼진다.
     this.autoOwner = false;
@@ -707,7 +710,8 @@ export class RestaurantSimulation {
   startDay(day) {
     // 아침 브리핑에서 영업시간을 바꾸면 같은 날 startDay가 다시 호출된다.
     // 고정비가 두 번 빠지지 않도록 직전 청구를 되돌린다.
-    if (this.chargedDay === day && this.chargedAmount) {
+    // 마감한 날의 청구는 그날 리포트와 월 정산에 이미 들어갔으니 되돌리지 않는다(다음 달이 같은 요일 번호로 시작해도).
+    if (!this.finished && this.chargedAmount) {
       this.cash += this.chargedAmount;
       this.chargedAmount = 0;
     }
@@ -791,7 +795,6 @@ export class RestaurantSimulation {
     this.metrics.laborCost = fixedLabor;
     this.metrics.rentCost = dailyRent;
     this.cash -= fixedLabor + dailyRent;
-    this.chargedDay = day;
     this.chargedAmount = fixedLabor + dailyRent;
     this.injectRegulars(day);
     this.emit(`${DAY_NAMES[(day - 1) % 7]}요일 오픈 준비 완료. 예상 잠재수요 ${this.arrivals.length}명.`, "neutral");
@@ -1010,7 +1013,7 @@ export class RestaurantSimulation {
     }
   }
 
-  // 진상은 일반 돌발과 별개 쿼터로 하루 최대 1번, 사장이 홀에 있을 때 출몰한다.
+  // 까다로운 손님은 일반 돌발과 별개 쿼터로 하루 최대 1번, 사장이 홀에 있을 때 출몰한다.
   // 직접 응대하는 순간의 게임이라, 사장이 홀에 없으면 아예 일어나지 않는다.
   maybeJinsang() {
     if (this.jinsangToday >= 1 || !this.atStation("hall")) return;
@@ -1113,6 +1116,7 @@ export class RestaurantSimulation {
     if (option.cost) {
       this.cash -= option.cost;
       this.metrics.actionCost += option.cost;
+      if (!dilemma.daily) this.metrics.oneOffCost += option.cost;
     }
     const mods = this.dayMods;
     if (dilemma.id === "rush_hour") {
@@ -1195,6 +1199,7 @@ export class RestaurantSimulation {
       if (option.id === "accept") {
         this.cash += 18;
         this.metrics.revenue += 18;
+        this.metrics.oneOffRevenue += 18;
         mods.cookSpeed *= 0.85;
         this.emit("법인 주문 40잔을 받았습니다. 매출 +₩180,000 — 대신 오늘 홀 제조가 느려집니다.", "good");
       } else {
@@ -1204,6 +1209,7 @@ export class RestaurantSimulation {
       if (option.id === "allow") {
         this.cash += 30;
         this.metrics.revenue += 30;
+        this.metrics.oneOffRevenue += 30;
         mods.closingBonus.awareness += 6;
         mods.stayCap = true;
         this.emit("촬영팀이 들어왔습니다. 대관료 +₩300,000, 내일 인지도가 뜁니다. 오늘 좌석은 반쪽입니다.", "good");
@@ -1223,6 +1229,7 @@ export class RestaurantSimulation {
     } else if (dilemma.id === "print_alley") {
       if (option.id === "tab") {
         this.metrics.revenue += 5;
+        this.metrics.oneOffRevenue += 5;
         this.metrics.receivable += 5;
         mods.closingBonus.reputation += 2;
         this.emit("외상 장부 +₩50,000. 대표일 마감에 전액 회수하는 게임 가정입니다. 수금 전에는 현금이 늘지 않습니다.", "good");
@@ -1233,8 +1240,9 @@ export class RestaurantSimulation {
       if (option.id === "welcome") {
         this.cash += 6;
         this.metrics.revenue += 6;
+        this.metrics.weeklyRevenue += 6;
         mods.closingBonus.awareness += 3;
-        this.emit("부녀회를 모셨습니다. 매주 화요일 고정 매출과 동네 소문을 얻습니다.", "good");
+        this.emit("부녀회를 모셨습니다. 이번 달 매주 화요일 고정 매출과 동네 소문을 얻습니다.", "good");
       } else {
         this.emit("정중히 사양했습니다. 오전 좌석은 지켰습니다.", "neutral");
       }

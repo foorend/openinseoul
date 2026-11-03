@@ -213,6 +213,18 @@ test("re-opening the same day after changing hours does not double-charge fixed 
     "직전 청구가 되돌려져 이중 청구가 없다");
 });
 
+test("a new month that starts on the same day number does not refund last month's fixed costs", () => {
+  // 1월은 주말(6)로 끝난다. 2월 대표일로 주말을 고르면 startDay(6)가 다시 불린다.
+  const simulation = new RestaurantSimulation(configuration());
+  simulation.startDay(6);
+  const report = simulation.runToEnd();
+  assert.ok(report.metrics.laborCost + report.metrics.rentCost > 0, "1월 주말 고정비는 리포트에 이미 잡혔다");
+
+  simulation.startDay(6);
+  const newCharge = simulation.metrics.laborCost + simulation.metrics.rentCost;
+  assert.ok(Math.abs(simulation.cash - (report.cash - newCharge)) < 1e-9, "지난 영업일 고정비가 현금에 되돌아오지 않는다");
+});
+
 test("actions charge once and permanent upgrades cannot duplicate", () => {
   const simulation = new RestaurantSimulation(configuration());
   const sign = getById(ALL_ACTIONS, "sidewalk_sign");
@@ -268,6 +280,22 @@ test("a month extrapolates from the two played days and adds monthly-only costs"
   assert.ok(summary.profit < naive, "월 단위로 보면 하루 장사 감각보다 항상 적게 남는다");
 });
 
+test("money that happens once on the played day counts once in the month, weekly money four times", () => {
+  const plain = run(configuration()).report;
+  const simulation = new RestaurantSimulation(configuration());
+  simulation.startDay(1);
+  for (const [id, option] of [["print_alley", "tab"], ["apt_group", "welcome"], ["steamer_break", "repair"]]) {
+    const dilemma = getById(DILEMMAS, id);
+    simulation.applyDilemmaOption(dilemma, getById(dilemma.options, option));
+  }
+  const report = simulation.runToEnd();
+  const month = (weekdayReport) => buildMonthSummary({ monthNumber: 3, districtId: "gangnam", weekdayReport, weekendReport: plain });
+  const before = month(plain);
+  const after = month(report);
+  assert.ok(Math.abs(after.gross - before.gross - (5 + 6 * 4)) < 1e-6, "외상 5만 한 번 + 부녀회 6만 × 4주");
+  assert.ok(Math.abs(after.costs.action - before.costs.action - 18) < 1e-6, "출장 수리 18만은 한 번");
+});
+
 test("live ledger starts at the fixed costs and closes on the reported profit", () => {
   const simulation = new RestaurantSimulation(configuration());
   simulation.startDay(1);
@@ -308,7 +336,7 @@ test("jinsang customers haunt Gangnam hall shifts more than anywhere else", () =
   };
   const gangnam = countJinsang("gangnam");
   const gangdong = countJinsang("gangdong");
-  assert.ok(gangnam > 0, `강남에는 진상이 출몰한다 (${gangnam}회/30일)`);
+  assert.ok(gangnam > 0, `강남에는 까다로운 손님이 온다 (${gangnam}회/30일)`);
   assert.ok(gangnam > gangdong, `강남(${gangnam})이 강동(${gangdong})보다 잦다`);
 });
 
@@ -477,16 +505,20 @@ test("Saturday has no office lunch rush", () => {
   assert.ok(weekendReport.metrics.footfall > 0, "주말에도 사람은 지나간다");
 });
 
-test("each district keeps its own rhythm — no office rush on a cafe street at noon", () => {
+test("each district's rush follows its real coffee payment flow", () => {
   const gangnam = getById(DISTRICTS, "gangnam");
-  const seongsu = getById(DISTRICTS, "seongsu");
-  // 강남 평일: 12시 반은 "식사 중 — 한산", 13시 반이 진짜 러시다
-  assert.equal(phaseAt(750, gangnam, false).busy, undefined);
-  assert.ok(phaseAt(810, gangnam, false).busy, "강남의 러시는 밥 먹고 난 다음이다");
-  // 강남 주말: 출근 러시가 없다
-  assert.ok(!phaseAt(540, gangnam, true).busy, "주말 강남에 출근 러시는 없다");
-  // 성수 주말: 브런치·카페 투어가 피크다
-  assert.ok(phaseAt(700, seongsu, true).busy, "성수 주말 낮은 피크다");
+  const sinchon = getById(DISTRICTS, "sinchon");
+  // 러시(busy) 구간은 그 상권에서 결제가 가장 많은 시간(traffic 100)을 덮는다. 분기 데이터가 바뀌면 여기서 걸린다.
+  for (const district of DISTRICTS) {
+    const peakMinute = (GAME_CONFIG.earliestOpenHour + district.traffic.indexOf(100)) * 60 + 30;
+    assert.ok(phaseAt(peakMinute, district, false).busy, `${district.id} 평일 최대 시간은 러시 구간이다`);
+    assert.ok(phaseAt(peakMinute, district, true).busy, `${district.id} 주말 최대 시간은 러시 구간이다`);
+  }
+  // 강남 평일: 점심시간이 러시이고, 아침은 러시가 아니다(실제 결제는 점심의 절반이 안 된다)
+  assert.ok(phaseAt(750, gangnam, false).busy, "강남의 러시는 점심시간이다");
+  assert.ok(!phaseAt(540, gangnam, false).busy, "강남 아침은 러시가 아니다");
+  // 상권마다 리듬이 다르다: 오후 3시에 신촌은 카공 피크, 강남은 한산
+  assert.ok(phaseAt(900, sinchon, false).busy && !phaseAt(900, gangnam, false).busy, "오후 3시는 신촌만 붐빈다");
   // 상권 정보가 없으면 기본 페이즈로 안전하게 돌아간다
   assert.ok(phaseAt(840, null, false).id.length > 0);
 });

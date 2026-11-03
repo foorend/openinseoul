@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SOURCES, sourceLine, survivalFor } from "../src/sources.js";
+import { SOURCES, coffeePriceNote, loanRateNote, sourceLine, survivalFor } from "../src/sources.js";
+import { ECON } from "../src/econ-data.js";
 import { GAME_CONFIG, DISTRICTS, LEASE_RULE, PUBLIC_META } from "../src/data.js";
 import { yearEndSettlement } from "../src/campaign.js";
 
@@ -28,6 +29,16 @@ test("public data drives rent, deposit, competition and demand", () => {
   const busiest = DISTRICTS.reduce((a, b) => (a.public.area.stores >= b.public.area.stores ? a : b));
   assert.equal(busiest.competition, 90, "점포가 가장 많은 동네가 경쟁 90");
   assert.ok(SOURCES.filter((source) => source.url?.includes("golmok")).every((source) => source.period.includes(PUBLIC_META.quarter)));
+});
+
+test("ECOS prices and base rate are shown as references, not game costs", () => {
+  const note = coffeePriceNote();
+  assert.ok(note.includes(`${ECON.coffee.goods}%`) && note.includes(`${ECON.coffee.cafe}%`));
+  assert.match(note, /원두 원가는 그대로/);
+  const loan = loanRateNote();
+  assert.ok(loan.includes(`${ECON.baseRate.value.toFixed(2)}%`) && loan.includes("6.5%(게임 가정)"));
+  assert.match(loan, /대출금리가 아닙니다/);
+  assert.ok(SOURCES.find((source) => source.id === "ecos").period.includes("기준금리"));
 });
 
 test("a thin survival sample falls back to the 자치구 value", () => {
