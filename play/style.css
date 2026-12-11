@@ -1,7 +1,7 @@
 /* 간판 불 지키기. 색과 글꼴은 푸렌드(foodtrend.news, aistudy.foodtrend.news)를 따른다: 흰 종이, 검은 글씨, 가는 줄, 검은 버튼, 그리고 형광펜 노랑 하나.
    노랑(--mark)은 '켜진 불'과 '배운 것'에만 쓴다. 주황(--warn)은 틀린 답과 적자에만 쓴다. */
-@font-face{font-family:Pretendard;src:url(fonts/Pretendard-Regular.ttf) format("truetype");font-weight:100 500;font-display:swap}
-@font-face{font-family:Pretendard;src:url(fonts/Pretendard-Bold.ttf) format("truetype");font-weight:600 900;font-display:swap}
+@font-face{font-family:Pretendard;src:url(fonts/Pretendard-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap}
+@font-face{font-family:Pretendard;src:url(fonts/Pretendard-Bold.woff2) format("woff2");font-weight:600 900;font-display:swap}
 :root{--paper:#fafaf7;--card:#fff;--ink:#141414;--ink2:#4e4e47;--mute:#75756d;--rule:#cfcec5;--soft:#e2e0d9;--tint:#efeee7;--mark:#ffe45c;--warn:#c2410c;--night:#141414;--mono:ui-monospace,"SF Mono",Menlo,monospace}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
