@@ -184,6 +184,9 @@ dialog{width:480px;max-width:calc(100% - 28px);max-height:calc(100% - 28px);padd
 dialog::backdrop{background:#141414a6}
 dialog h2{margin-bottom:12px;font-size:25px;line-height:1.3;letter-spacing:-.025em}
 dialog h2:focus-visible{outline:0}
+#pw-form{display:grid;gap:8px;margin:12px 0;font-size:14px}
+#pw-form[hidden]{display:none}
+#pw{height:46px;padding:0 14px;border-radius:8px;border:1px solid var(--rule);background:var(--card);font-size:16px}
 dialog h3{margin:18px 0 6px;font-size:15px}
 dialog ol,dialog ul{padding-left:20px;font-size:14.5px}
 dialog ol{list-style:decimal}

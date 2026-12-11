@@ -6,7 +6,7 @@
 <title>간판 불 지키기 · OPEN IN SEOUL</title><link rel="icon" href="data:,">
 <link rel="preload" href="fonts/Pretendard-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"../assets/vendor/three/build/three.module.js"}}</script><script type="module" src="app.js"></script>
-</head><body data-mode="home" data-tab="levels" data-lamp="on">
+</head><body data-nocalc data-mode="home" data-tab="levels" data-lamp="on">
 <header class="mast"><div class="shell mast-inner"><a class="brand" href="../" id="logo" aria-label="OPEN IN SEOUL"></a><span class="by">by FOOREND</span>
   <div class="nav"><button type="button" id="go-home" hidden>← 레벨 목록</button><button type="button" id="music" aria-pressed="false">음악</button><button type="button" id="help">게임 방법</button></div></div></header>
 <main class="shell">
@@ -292,9 +292,10 @@
 
 <dialog id="gate" aria-labelledby="gate-title">
   <h2 id="gate-title">PRO 열기</h2>
-  <p>한 번 열면 아래가 모두 함께 열리고, 계속 쓸 수 있습니다. 레벨에서 익힌 선택을 내 창업 계산기에서 내 숫자로 다시 계산합니다.</p>
+  <p>한 번 열면 아래가 모두 함께 열리고, 계속 쓸 수 있습니다.<span id="gate-calc"> 레벨에서 익힌 선택을 내 창업 계산기에서 내 숫자로 다시 계산합니다.</span></p>
   <ul id="gate-list"></ul>
   <p class="note" id="gate-note" role="status"></p>
+  <form id="pw-form" hidden><label for="pw">비밀번호</label><input type="password" id="pw" autocomplete="off" required><button class="primary">PRO 열기</button></form>
   <button type="button" class="primary" id="buy"></button>
   <button type="button" class="secondary" id="restore">전에 산 것 되살리기</button>
   <form method="dialog"><button class="secondary">닫기</button></form>

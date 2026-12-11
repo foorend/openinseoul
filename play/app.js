@@ -37,17 +37,22 @@ let no = 0, lv = null, pick = [], touched = -1, judged = '', res = null, tries =
 
 // ── 저장: 별, 마친 AI 수업, 고른 인테리어만 이 기기에 둔다. 서버로 보내지 않는다.
 const KEY = 'ois-play-2'; // 2: 레벨 순서를 바꿔서(2026-12-11) 예전 별 기록은 이어 쓰지 않는다
-const save = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 저장이 막힌 브라우저 */ } return { stars: LEVELS.map((_, i) => Math.min(3, s.stars?.[i] | 0)), ai: LESSONS.map((_, i) => s.ai?.[i] ? 1 : 0), skin: Number.isInteger(s.skin) ? s.skin : -1 }; })(); // skin: 프로 인테리어(SKINS의 자리, −1이면 고른 마감대로)
+const save = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 저장이 막힌 브라우저 */ } return { stars: LEVELS.map((_, i) => Math.min(3, s.stars?.[i] | 0)), ai: LESSONS.map((_, i) => s.ai?.[i] ? 1 : 0), skin: Number.isInteger(s.skin) ? s.skin : -1, pro: s.pro ? 1 : 0 }; })(); // skin: 프로 인테리어(SKINS의 자리, −1이면 고른 마감대로), pro: 웹에서 비밀번호로 PRO를 열었는가
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 이번 접속 동안만 기억한다 */ } };
 const dots = () => { $('dots').innerHTML = LEVELS.map((_, i) => `<i class="${save.stars[i] ? 'on' : ''}${i === no - 1 ? ' now' : ''}"></i>`).join(''); };
 const record = st => { if (st > save.stars[no - 1]) { save.stars[no - 1] = st; keep(); dots(); } };
 
-// ── 프로 모드: 앱에서는 스토어 구매가 연다(app/App.swift가 setPro를 부른다). 웹에서는 잠겨 있고(setPro도 앱에서만 만든다), 내 컴퓨터에서 검토할 때만 주소에 ?pro를 붙여 연다.
+// ── 프로 모드: 앱에서는 스토어 구매가 연다(app/App.swift가 setPro를 부른다). 웹에서는 비밀번호를 넣으면 열리고 이 브라우저에 남는다(알렉스 2026-12-12). 내 컴퓨터에서 검토할 때는 주소에 ?pro를 붙여도 열린다.
+// ponytail: 비밀번호는 해시만 두지만 브라우저에서 견주는 것이라 가벼운 잠금이다. PRO 내용도 JS에 들어 있다. 진짜로 막으려면 서버가 있어야 한다.
+const PW = '00d79f5dce0c055b3c7ee95704abcbb2bd5ffcd7a840e14cf5c2640ff3ba75e2'; // SHA-256
+const noCalc = 'nocalc' in document.body.dataset; // 공개 웹 묶음에는 계산기 파일이 없다(app/bundle.mjs가 표시한다). PRO를 열어도 계산기는 예시 화면이다
+const PRO_LV = FREE < LEVELS.length ? `레벨 ${FREE + 1}~${LEVELS.length}, ` : '';
 const native = window.webkit?.messageHandlers?.pro;
 const review = !native && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('pro');
-let bought = false, price = PRO_PRICE.toLocaleString() + '원';
-const isPro = () => review || bought;
-if (native) window.setPro = (on, text) => { const was = isPro(); bought = !!on; if (text) price = text; paintGate(); paintCalc(); paintSkins(); if (mode === 'run') paintRun(false); const opened = isPro() && !was && $('gate').open; if (opened) $('gate').close(); if (mode === 'home') home(opened ? `PRO가 열렸습니다. 레벨 ${FREE + 1}~${LEVELS.length}, 내 창업 계산기, 인테리어 ${SKINS.length}가지, 자유 플레이를 쓸 수 있습니다.` : ''); }; // opened: 구매 창에서 방금 연 경우(앱을 켤 때 알려 오는 상태에는 알림을 띄우지 않는다)
+let bought = !native && !!save.pro, price = PRO_PRICE.toLocaleString() + '원';
+const isPro = () => review || bought, calcPro = () => isPro() && !noCalc;
+const setPro = (on, text) => { const was = isPro(); bought = !!on; if (text) price = text; paintGate(); paintCalc(); paintSkins(); if (mode === 'run') paintRun(false); const opened = isPro() && !was && $('gate').open; if (opened) $('gate').close(); if (mode === 'home') home(opened ? `PRO가 열렸습니다. ${PRO_LV}${noCalc ? '' : '내 창업 계산기, '}인테리어 ${SKINS.length}가지, 자유 플레이를 쓸 수 있습니다.` : ''); }; // opened: 구매 창에서 방금 연 경우(앱을 켤 때 알려 오는 상태에는 알림을 띄우지 않는다)
+if (native) window.setPro = setPro;
 window.proNote = text => { $('gate-note').textContent = text; };
 
 // ── 밤 골목: 건물 500채 × 창 20개. 창 하나가 '그 가게가 그 위기를 겪은 36개월'이다.
@@ -144,8 +149,8 @@ function home(note = '') {
     : row(`data-lesson="${i}"`, 'off', i + 1, L.name, L.kitchen, '<span class="stars"></span>', '강의에서 시연')).join('');
   $('ask').innerHTML = PROMO; links($('ask'));
   $('free-title').innerHTML = `레벨 1~${FREE} <small>무료</small>`; // 레벨이 전부 무료면 아래 PRO 줄은 숨는다 $('pro-title').textContent = `레벨 ${FREE + 1}~${LEVELS.length}`;
-  $('pro-row').hidden = FREE >= LEVELS.length; $('pro-tag').textContent = pro ? '열림' : native ? `한 번 결제 ${price}` : '앱에서 열림';
-  $('calc-row').querySelector('.go').textContent = pro ? '열기' : '예시 보기';
+  $('pro-row').hidden = FREE >= LEVELS.length; $('pro-tag').textContent = pro ? '열림' : native ? `한 번 결제 ${price}` : '비밀번호로 열림';
+  $('calc-row').querySelector('.go').textContent = calcPro() ? '열기' : '예시 보기';
   $('free-play').dataset.state = got.at(-1) && pro ? 'lit' : 'off'; $('free-note').textContent = !pro ? 'PRO에서 열림' : got.at(-1) ? '동네, 가진 돈, 가게를 직접 골라 버티기' : `레벨 ${LEVELS.length}${eul(LEVELS.length)} 마치면 열림`;
   $('home-meta').textContent = `간판 ${LEVELS.length}개 가운데 ${done}개에 불이 켜짐`;
   $('home-ticker').textContent = note || (at ? `다음은 레벨 ${at} ${LEVELS[at - 1].name}: ${LEVELS[at - 1].title}` : `간판 열 개에 모두 불이 켜졌습니다. 별을 더 모아 보세요.${pro ? ' 자유 플레이도 열렸습니다.' : ''}`);
@@ -439,16 +444,22 @@ $('up-more').onclick = () => { $('levelup').close(); if (mode === 'duel') startD
 $('up-home').onclick = () => { $('levelup').close(); home(); };
 
 function paintGate() {
-  $('buy').hidden = $('restore').hidden = !native; $('buy').textContent = `PRO 열기 ${price}`; $('calc-open').textContent = native ? `PRO 열기 ${price}` : 'PRO 열기';
-  if (!native) $('gate-note').textContent = 'PRO는 iOS·Mac 앱에서 엽니다. 앱은 아직 준비 중입니다.';
+  $('buy').hidden = $('restore').hidden = !native; $('pw-form').hidden = !!native; $('gate-calc').hidden = noCalc; $('buy').textContent = `PRO 열기 ${price}`; $('calc-open').textContent = native ? `PRO 열기 ${price}` : 'PRO 열기';
+  if (!native) $('gate-note').textContent = '웹에서는 비밀번호를 넣으면 열립니다.' + (noCalc ? ' 내 창업 계산기에 내 숫자 넣기는 iOS·Mac 앱에서만 됩니다(앱은 준비 중).' : '');
 }
 function gate() {
   $('gate-list').innerHTML = (FREE < LEVELS.length ? `<li><b>레벨 ${FREE + 1}~${LEVELS.length}</b> ${LEVELS.slice(FREE).map(L => L.name).join(', ')}</li>` : '')
-    + `<li><b>내 창업 계산기</b> 예시 대신 내 동네와 내 숫자로: 월 손익, 손익분기, 회수 기간, 내 시급</li><li><b>인테리어 ${SKINS.length}가지</b> 바닥, 벽, 판재 조합을 골라 3D 가게에 입히기</li><li><b>자유 플레이</b> 동네, 가진 돈, 가게를 직접 골라 버티기</li>`;
+    + (noCalc ? '' : '<li><b>내 창업 계산기</b> 예시 대신 내 동네와 내 숫자로: 월 손익, 손익분기, 회수 기간, 내 시급</li>') + `<li><b>인테리어 ${SKINS.length}가지</b> 바닥, 벽, 판재 조합을 골라 3D 가게에 입히기</li><li><b>자유 플레이</b> 동네, 가진 돈, 가게를 직접 골라 버티기</li>`;
   if (native) $('gate-note').textContent = '';
   paintGate(); $('gate').showModal();
 }
 $('buy').onclick = () => { $('gate-note').textContent = '스토어에 물어보는 중입니다.'; native.postMessage('buy'); };
+$('pw-form').onsubmit = async e => {
+  e.preventDefault();
+  const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode($('pw').value.trim())))].map(x => x.toString(16).padStart(2, '0')).join('');
+  if (hex !== PW) { $('gate-note').textContent = '비밀번호가 맞지 않습니다.'; return $('pw').select(); }
+  $('pw').value = ''; save.pro = 1; keep(); setPro(true);
+};
 $('restore').onclick = () => { $('gate-note').textContent = '전에 산 기록을 찾는 중입니다.'; native.postMessage('restore'); };
 
 // ── 배경음악: 누를 때만 내려받아 켠다(기본 꺼짐)
@@ -558,7 +569,7 @@ function tab(name) {
   $('tabs').querySelectorAll('button').forEach(bt => bt.setAttribute('aria-current', bt.dataset.tab === name ? 'page' : 'false'));
   if (name === 'calc') paintCalc(); if (name === 'auto') paintLife();
   if (name !== 'auto' && reel && !ended && !reel.paused) $('reel-pause').click(); // 다른 탭으로 가면 재생을 멈춰 둔다
-  if (name === 'auto') { if (life) reelRoom(); } else if (name !== 'calc' || isPro()) room3d?.pauseRoom(); // 계산기 예시는 3D를 쓴다(paintCalc)
+  if (name === 'auto') { if (life) reelRoom(); } else if (name !== 'calc' || calcPro()) room3d?.pauseRoom(); // 계산기 예시는 3D를 쓴다(paintCalc)
   if (name === 'levels' && room3d) { if (mode === 'run') { roomKey = ''; runRoom(); } else redraw(); } // 3D 그림은 한 장뿐이라 다른 탭이 가져갔으면 되찾아 온다
   toTop();
 }
@@ -584,10 +595,11 @@ function calcDemo() { // 숫자는 levels.js의 CALC_DEMO(계산기 기본값으
       + sec('처음 드는 돈', [['보증금', man(I.deposit)], ['권리금', man(I.keyMoney)], ['인테리어', man(I.interior)], ['설비 공사', man(I.facility)], ['집기·주방기물', man(I.equipment)], ['개업 행정·보험', man(I.openingAdmin)], ['재료 첫 구매', man(I.initialStock)]])
       + '<p class="note">예시의 숫자는 서울시 상권 자료의 그 동네 평균과 계산기의 기본 가정으로 낸 것입니다. 실제 가게의 숫자가 아닙니다.</p>';
   }
-  mount3d($('calc-room'), {}, 4, () => document.body.dataset.tab === 'calc' && !isPro());
+  mount3d($('calc-room'), {}, 4, () => document.body.dataset.tab === 'calc' && !calcPro());
 }
 function paintCalc() {
-  const pro = isPro(); $('calc-lock').hidden = pro; $('planner').hidden = !pro;
+  const pro = calcPro(); $('calc-lock').hidden = pro; $('planner').hidden = !pro;
+  $('calc-open').hidden = isPro(); if (isPro() && noCalc) $('calc-note').textContent = 'PRO가 열려 있습니다. 계산기에 내 숫자 넣기는 iOS·Mac 앱에서만 됩니다(앱은 준비 중).';
   if (!pro) return calcDemo();
   if (calcOn) return;
   calcOn = true; import('./calc/page.js').then(m => m.mount($('planner'))).catch(() => { calcOn = false; $('planner').innerHTML = '<p class="note">계산기를 불러오지 못했습니다.</p>'; });
@@ -816,9 +828,8 @@ $('auto-past').onclick = e => { const n = e.target.closest('button')?.dataset.se
 
 // 화면 곳곳의 총 가게 수와 기준일, 무료·프로 안내
 document.querySelectorAll('.n-total').forEach(el => { el.textContent = num(N); }); document.querySelectorAll('.n-tries').forEach(el => { el.textContent = TRIES; }); document.querySelectorAll('.n-where').forEach(el => { el.textContent = WHERE; }); document.querySelectorAll('.gg-only').forEach(el => { el.hidden = PERMITS.gus.length <= SEOUL; }); document.querySelectorAll('.as-of').forEach(el => { el.textContent = PERMITS.asOf; });
-const PRO_LV = FREE < LEVELS.length ? `레벨 ${FREE + 1}~${LEVELS.length}, ` : '';
-$('help-free').textContent = `OPEN IN SEOUL의 선택 ${STEPS.length}개와 위기 네 번, ${TRIES}번의 도전, 레벨 1~${FREE}, AI 수업 ${IN_GAME}개, 내 창업 계산기의 예시 화면은 무료입니다. PRO를 한 번 열면 ${PRO_LV}내 창업 계산기에 내 숫자 넣기, 인테리어 ${SKINS.length}가지, 자유 플레이가 함께 열립니다.`;
-$('calc-note').textContent = `PRO를 한 번 열면 계산기에 내 숫자 넣기, ${PRO_LV}인테리어 ${SKINS.length}가지, 자유 플레이가 함께 열립니다.`;
+$('help-free').textContent = `OPEN IN SEOUL의 선택 ${STEPS.length}개와 위기 네 번, ${TRIES}번의 도전, 레벨 1~${FREE}, AI 수업 ${IN_GAME}개, 내 창업 계산기의 예시 화면은 무료입니다. PRO를 한 번 열면 ${PRO_LV}${noCalc ? '' : '내 창업 계산기에 내 숫자 넣기, '}인테리어 ${SKINS.length}가지, 자유 플레이가 함께 열립니다.`;
+if (!(isPro() && noCalc)) $('calc-note').textContent = noCalc ? `계산기에 내 숫자 넣기는 iOS·Mac 앱에서만 됩니다(앱은 준비 중). 웹에서 PRO를 열면 ${PRO_LV}인테리어 ${SKINS.length}가지와 자유 플레이가 열립니다.` : `PRO를 한 번 열면 계산기에 내 숫자 넣기, ${PRO_LV}인테리어 ${SKINS.length}가지, 자유 플레이가 함께 열립니다.`;
 paintSkins();
 $('logo').innerHTML = logoSVG(); home();
 const linked = +new URLSearchParams(location.search).get('s'); // 공유받은 주소: 같은 번호의 가게를 바로 연다
