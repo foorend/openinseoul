@@ -62,8 +62,6 @@ b,strong,h1,h2,h3{font-weight:700}
 .signboard[data-state=off] em{color:var(--mute)}
 .stars{font-size:15px;line-height:1;letter-spacing:2px;color:var(--rule);white-space:nowrap}
 .stars i{font-style:normal;color:var(--ink)}
-.ask{margin-top:16px;padding:18px 20px;background:var(--tint);border-radius:12px}
-.ask p+p{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:12px}
 .text-link{font-size:14px;text-underline-offset:3px}
 #exam-card{margin-top:34px}
 
@@ -406,8 +404,6 @@ body[data-tab=levels]:not([data-mode=home]) .tabs{display:none}
 .funnel-next .primary{width:auto}
 .funnel-next>span{flex:1;min-width:240px;font-size:14px;color:var(--ink2)}
 .funnel+.ticker{margin-top:26px}
-.ask .fee b{padding:1px 8px;background:var(--mark);font-size:19px}
-.ask .fee span{font-size:14px;color:var(--ink2)}
 .up-ask{margin-top:12px;font-size:13.5px;line-height:1.6}
 .up-ask a{color:inherit;text-underline-offset:3px}
 #more{margin-top:12px}
@@ -438,8 +434,44 @@ body[data-tab=levels]:not([data-mode=home]) .tabs{display:none}
 .life-actions button{flex:1 1 200px;width:auto;margin:0}
 .next{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:40px}
 .next>div{padding:20px;background:var(--tint);border-radius:12px}
-.next h3{font-size:18px;line-height:1.4}
-.next p{margin-top:8px;font-size:14px;color:var(--ink2)}
+.next h3{font-size:21px;line-height:1.4;letter-spacing:-.01em;word-break:keep-all}
+.next p{margin-top:8px;font-size:15px;color:var(--ink2);word-break:keep-all}
+.next .star{font-size:13px;color:var(--mute)}
+.next .fee{padding:1px 8px;background:var(--mark);font-size:14px;font-weight:700;color:var(--ink)}
+#ask{margin-top:16px}
+.run-page .next{grid-template-columns:1fr;margin-top:24px}
+/* 자물쇠: 프로에서 열리는 칸 */
+.lock{position:relative;display:inline-block;flex:none;width:12px;height:9px;margin-top:6px;border-radius:2px;background:currentColor}
+.lock::before{content:"";position:absolute;left:2px;bottom:8px;width:8px;height:7px;box-sizing:border-box;border:2px solid currentColor;border-bottom:0;border-radius:4px 4px 0 0}
+/* 인테리어 바꾸기: 칸의 위는 벽, 가운데 띠는 판재, 아래는 바닥 색 */
+.skins{margin-top:10px}
+.viewbar .skins{flex-basis:100%;margin-top:0}
+.skins summary{cursor:pointer;font-size:14px;font-weight:700}
+.skins summary small{margin-left:6px;font-weight:400;color:var(--mute)}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.swatches button{display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--rule);border-radius:8px;background:linear-gradient(var(--w) 0 45%,var(--p) 45% 60%,var(--f) 60%);color:#fff}
+.swatches button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+.swatches .swatch-auto{width:auto;padding:0 12px;background:none;color:var(--ink);font-size:13px;font-weight:700}
+.swatches .lock{filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
+.skins .note{margin-top:8px}
+/* 계산기 예시 화면 */
+.demo-tag{display:inline-block;padding:0 7px;border:1px solid var(--ink);border-radius:999px;font-size:11px;font-weight:700;line-height:18px;color:var(--ink);vertical-align:middle}
+#calc-demo{margin-top:28px}
+.demo-figs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+.demo-figs figure{margin:0}
+.demo-figs figcaption{margin-top:8px;font-size:13px;color:var(--ink2)}
+.demo-bars{display:flex;align-items:flex-end;gap:5px;aspect-ratio:16/10;padding:16px 14px 28px;border:1px solid var(--ink);border-radius:12px;background:var(--card)}
+.demo-bars i{position:relative;flex:1;border-radius:3px 3px 0 0;background:var(--ink)}
+.demo-bars span{position:absolute;left:0;right:0;bottom:-21px;font-size:11px;font-style:normal;text-align:center;color:var(--mute)}
+.demo-nums{margin-top:20px;grid-template-columns:repeat(3,1fr)}
+.demo-sec{margin-top:26px}
+.demo-sec h3{font-size:16px}
+.demo-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:10px}
+.demo-fields div{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border:1px dashed var(--rule);border-radius:10px;color:var(--mute)}
+.demo-fields span{font-size:12.5px}
+.demo-fields b{grid-column:1;font-size:15px;color:var(--ink2)}
+.demo-fields .lock{grid-column:2;grid-row:1/3;align-self:center;margin-top:8px}
+@media(max-width:650px){.demo-figs{grid-template-columns:1fr}.demo-nums{grid-template-columns:1fr 1fr}.demo-fields{grid-template-columns:1fr 1fr}.next h3{font-size:19px}}
 .next p:last-child{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:14px}
 .next .secondary{width:auto;margin:0;color:var(--ink)}
 @media(max-width:650px){.odds{font-size:31px}.tabs{gap:2px;padding-inline:8px}.tabs button{font-size:13px;padding:0 4px}.pickers{grid-template-columns:1fr}.next{grid-template-columns:1fr}.lamps{grid-template-columns:repeat(25,1fr);gap:3px;padding:9px}.chapter p{font-size:16px}}
@@ -574,7 +606,6 @@ body[data-tab=levels]:not([data-mode=home]) .tabs{display:none}
 .run-events summary{padding:6px 0;font-size:14px;font-weight:700;cursor:pointer}
 .run-events summary small{margin-left:6px;font-weight:400;color:var(--mute)}
 .run-page>.note{margin-top:14px}
-.run-page .ask{margin-top:26px}
 .run-action{margin-top:20px}
 .run-action .primary{max-width:420px;margin-left:auto;display:block}
 

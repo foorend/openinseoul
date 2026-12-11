@@ -2,7 +2,7 @@
 // 규칙은 levels.js(레벨)·game.js(골목·버티기)·life.js(인허가 기록과 한살이)·lessons.js(AI 수업), 가게 계산은 ../survive/engine.js, 계산기는 calc/에 있고 여기서는 그리기와 입력만 한다.
 import { CATS, CRISES, MONTHS, context, run, evaluate } from '../survive/engine.js';
 import { spots, opening, litCount, describe, verdict, fixes, newGame, attack, fix, dead, over, withstood, machine, STORES, FIXES } from './game.js';
-import { LEVELS, DEMO, demoDesign, FREE, PRO_PRICE, stars, canPlay, won, pct } from './levels.js';
+import { LEVELS, DEMO, demoDesign, FREE, PRO_PRICE, CALC_DEMO, stars, canPlay, won, pct } from './levels.js';
 import { mountShop } from './shop.js';
 import { logoSVG } from './logo.js';
 import { N, TRIES, SEOUL, WHERE, NOW, num, share, slice, store, story, scenes, shareText, drawCard } from './life.js';
@@ -35,9 +35,9 @@ const night = $('night'), pen = night.getContext('2d'), shop = mountShop($('shop
 let mode = 'home', town = null, sel = 0, month = 0, glow = 0, timer = 0, geo = null, hover = -1, deaths = [], g = null, shown = [];
 let no = 0, lv = null, pick = [], touched = -1, judged = '', res = null, tries = 0, b = null; // no: 하고 있는 레벨(0이면 자유 플레이), b: 위기 대비의 가게
 
-// ── 저장: 별과 마친 AI 수업만 이 기기에 둔다. 서버로 보내지 않는다.
+// ── 저장: 별, 마친 AI 수업, 고른 인테리어만 이 기기에 둔다. 서버로 보내지 않는다.
 const KEY = 'ois-play-2'; // 2: 레벨 순서를 바꿔서(2026-12-11) 예전 별 기록은 이어 쓰지 않는다
-const save = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 저장이 막힌 브라우저 */ } return { stars: LEVELS.map((_, i) => Math.min(3, s.stars?.[i] | 0)), ai: LESSONS.map((_, i) => s.ai?.[i] ? 1 : 0) }; })();
+const save = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 저장이 막힌 브라우저 */ } return { stars: LEVELS.map((_, i) => Math.min(3, s.stars?.[i] | 0)), ai: LESSONS.map((_, i) => s.ai?.[i] ? 1 : 0), skin: Number.isInteger(s.skin) ? s.skin : -1 }; })(); // skin: 프로 인테리어(SKINS의 자리, −1이면 고른 마감대로)
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* 이번 접속 동안만 기억한다 */ } };
 const dots = () => { $('dots').innerHTML = LEVELS.map((_, i) => `<i class="${save.stars[i] ? 'on' : ''}${i === no - 1 ? ' now' : ''}"></i>`).join(''); };
 const record = st => { if (st > save.stars[no - 1]) { save.stars[no - 1] = st; keep(); dots(); } };
@@ -47,7 +47,7 @@ const native = window.webkit?.messageHandlers?.pro;
 const review = !native && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('pro');
 let bought = false, price = PRO_PRICE.toLocaleString() + '원';
 const isPro = () => FREE >= LEVELS.length || review || bought;
-if (native) window.setPro = (on, text) => { const was = isPro(); bought = !!on; if (text) price = text; paintGate(); paintCalc(); if (mode === 'run') paintRun(false); const opened = isPro() && !was && $('gate').open; if (opened) $('gate').close(); if (mode === 'home') home(opened ? `프로가 열렸습니다. 레벨 ${FREE + 1}~${LEVELS.length}, 창업 계산기, 자유 플레이를 쓸 수 있습니다.` : ''); }; // opened: 구매 창에서 방금 연 경우(앱을 켤 때 알려 오는 상태에는 알림을 띄우지 않는다)
+if (native) window.setPro = (on, text) => { const was = isPro(); bought = !!on; if (text) price = text; paintGate(); paintCalc(); paintSkins(); if (mode === 'run') paintRun(false); const opened = isPro() && !was && $('gate').open; if (opened) $('gate').close(); if (mode === 'home') home(opened ? `PRO가 열렸습니다. 레벨 ${FREE + 1}~${LEVELS.length}, 내 창업 계산기, 인테리어 ${SKINS.length}가지, 자유 플레이를 쓸 수 있습니다.` : ''); }; // opened: 구매 창에서 방금 연 경우(앱을 켤 때 알려 오는 상태에는 알림을 띄우지 않는다)
 window.proNote = text => { $('gate-note').textContent = text; };
 
 // ── 밤 골목: 건물 500채 × 창 20개. 창 하나가 '그 가게가 그 위기를 겪은 36개월'이다.
@@ -131,24 +131,21 @@ function home(note = '') {
   clearTimeout(timer); no = 0; lv = town = g = b = null; setMode('home'); document.body.dataset.lamp = 'on';
   const got = save.stars, sum = got.reduce((a, x) => a + x, 0), done = got.filter(Boolean).length, at = got.findIndex(x => !x) + 1, pro = isPro(); // at: 다음에 할 레벨(0이면 모두 마침)
   $('where').textContent = `서울 외식업 인허가 기록 · ${PERMITS.asOf} 기준`; paintOdds();
-  stat(['모은 별', `${sum} / ${LEVELS.length * 3}`], ['마친 레벨', `${done} / ${LEVELS.length}`], ['프로', pro ? '열림' : '잠김']);
+  stat(['모은 별', `${sum} / ${LEVELS.length * 3}`], ['마친 레벨', `${done} / ${LEVELS.length}`], ['PRO', pro ? '열림' : '잠김']);
   const row = (attr, state, no, name, text, stars, go) => `<li><button type="button" class="signboard" ${attr} data-state="${state}"><small>${no}</small><b>${name}</b><em>${text}</em>${stars}<span class="go">${go}</span></button></li>`;
   const sign = (L, i) => {
     const n = i + 1, lock = n > FREE && !pro, open = n === at && !lock, state = got[i] ? 'lit' : open ? 'next' : 'off';
-    return row(`data-n="${n}"`, state, String(n).padStart(2, '0'), L.name, got[i] || open || lock ? L.title : `${L.title} · 레벨 ${n - 1}${eul(n - 1)} 마치면 열림`, starHTML(got[i]), got[i] ? '다시 하기' : open ? (done ? '이어서' : '시작') : lock ? '프로' : '');
+    return row(`data-n="${n}"`, state, String(n).padStart(2, '0'), L.name, got[i] || open || lock ? L.title : `${L.title} · 레벨 ${n - 1}${eul(n - 1)} 마치면 열림`, starHTML(got[i]), got[i] ? '다시 하기' : open ? (done ? '이어서' : '시작') : lock ? 'PRO' : '');
   };
   $('signs-free').innerHTML = LEVELS.slice(0, FREE).map(sign).join(''); $('signs-pro').innerHTML = LEVELS.slice(FREE).map((L, i) => sign(L, i + FREE)).join('');
   // AI 수업: 처음 몇 개만 게임에서 보여 주고, 나머지는 강의에서 직접 시연한다(문의로 이어진다)
   $('lessons').innerHTML = LESSONS.map((L, i) => i < IN_GAME
     ? row(`data-lesson="${i}"`, save.ai[i] ? 'lit' : 'open', i + 1, L.name, L.kitchen, '<span class="stars"></span>', save.ai[i] ? '다시 보기' : '보기')
     : row(`data-lesson="${i}"`, 'off', i + 1, L.name, L.kitchen, '<span class="stars"></span>', '강의에서 시연')).join('');
-  $('ask').innerHTML = `<p><b>여기부터는 직접 보여 드립니다.</b> ${LESSONS.slice(IN_GAME).map(L => L.name).join(', ')} 수업과 메뉴 트렌드·마케팅은 글로 읽는 것보다 시연을 보는 편이 빠릅니다. AI 빌더 알렉스가 내 가게 일을 가지고 직접 만드는 과정을 보여 드리는 교육과 강의를 엽니다.</p>`
-    + `<p class="fee"><b>${CLASS}</b><span>AI 교육 · 푸드 트렌드 교육</span></p>`
-    + '<p><a class="secondary" data-go="mail">교육·강의 문의 메일 쓰기</a><a class="text-link" data-go="study" target="_blank" rel="noopener">수업 자료 전체 보기</a><a class="text-link" data-go="youtube" target="_blank" rel="noopener">유튜브</a><a class="text-link" data-go="insta" target="_blank" rel="noopener">푸렌드 인스타그램</a></p>';
-  links($('ask'));
+  $('ask').innerHTML = PROMO; links($('ask'));
   $('free-title').innerHTML = `레벨 1~${FREE} <small>무료</small>`; $('pro-title').textContent = `레벨 ${FREE + 1}~${LEVELS.length}`;
   $('pro-row').hidden = FREE >= LEVELS.length; $('pro-tag').textContent = pro ? '열림' : native ? `한 번 결제 ${price}` : '앱에서 열림';
-  $('calc-row').dataset.state = pro ? 'open' : 'off'; $('calc-row').querySelector('.go').textContent = pro ? '열기' : '프로';
+  $('calc-row').querySelector('.go').textContent = pro ? '열기' : '예시 보기';
   $('free-play').dataset.state = got.at(-1) && pro ? 'lit' : 'off'; $('free-note').textContent = got.at(-1) && pro ? '동네, 가진 돈, 가게를 직접 골라 버티기' : `레벨 ${LEVELS.length}${eul(LEVELS.length)} 마치면 열림`;
   $('home-meta').textContent = `간판 ${LEVELS.length}개 가운데 ${done}개에 불이 켜짐`;
   $('home-ticker').textContent = note || (at ? `다음은 레벨 ${at} ${LEVELS[at - 1].name}: ${LEVELS[at - 1].title}` : '간판 열 개에 모두 불이 켜졌습니다. 별을 더 모으거나 자유 플레이를 해 보세요.');
@@ -301,6 +298,27 @@ function renderStore() {
 // ── 가게 그림: 3D. 평면 그림은 3D를 못 쓰는 기기에서만 대신 나온다(보기 전환 버튼은 뺐다, 알렉스 2026-12-11). 3D는 고를 때마다 다시 그린다: 평수와 좌석 배치, 일하는 사람, 마감(바닥과 벽), 가장 바쁜 시간의 손님 수가 달라진다.
 let view3d = true, room3d = null, shopNow = null;
 const LOOK = [{ floor: '#c9c9c4', wall: '#e4e4df', side: '#d6d6d0' }, {}, { floor: '#a9743f', wall: '#f3e9d8', side: '#e6d5ba', panel: '#5b3d26' }]; // 마감: 기본, 보통, 고급(게임이 정한 색)
+// 프로 인테리어(알렉스 2026-12-11): 바닥 5 × 벽 5 × 허리 판재 2 = 50가지. 이름과 색은 게임이 정했다. 프로가 아니면 고른 값을 쓰지 않는다.
+// ponytail: 바닥·벽·판재의 색 조합만 바뀐다. 가구 모양까지 바꾸려면 src/room3d.js에 가구 세트를 더한다
+const FLOORS = [['밝은 오크', '#f0dcb8'], ['월넛', '#8a5c38'], ['콘크리트', '#b9b9b4'], ['테라코타 타일', '#cf9070'], ['먹색 타일', '#5f6264']];
+const WALLS = [['흰 벽', '#f4f3ee', '#e6e5df'], ['크림 벽', '#f1e6cf', '#e3d6ba'], ['세이지 벽', '#cfd9c8', '#bccab6'], ['살구 벽', '#efd3bf', '#e2c0a9'], ['진회색 벽', '#8c8f8e', '#7b7e7d']];
+const PANELS = [['원목 판재', '#8a6238'], ['짙은 녹색 판재', '#2f4f44']];
+const SKINS = FLOORS.flatMap(f => WALLS.flatMap(w => PANELS.map(p => ({ name: `${f[0]} 바닥, ${w[0]}, ${p[0]}`, floor: f[1], wall: w[1], side: w[2], panel: p[1] }))));
+const lookOf = i => (isPro() && SKINS[save.skin]) || LOOK[i];
+function paintSkins() { // 3D 가게 아래의 '인테리어 바꾸기'. 프로가 아니면 칸마다 자물쇠가 붙고, 누르면 PRO 안내가 열린다
+  const pro = isPro();
+  document.querySelectorAll('[data-skins]').forEach(box => {
+    box.innerHTML = `<details${box.firstElementChild?.open ? ' open' : ''}><summary>인테리어 바꾸기 <small>${pro ? '' : 'PRO · '}${SKINS.length}가지</small></summary><div class="swatches"><button type="button" class="swatch-auto" data-skin="-1" aria-pressed="${!pro || save.skin < 0}">고른 마감대로</button>`
+      + SKINS.map((k, i) => `<button type="button" data-skin="${i}" aria-pressed="${pro && save.skin === i}" aria-label="${k.name}${pro ? '' : ', PRO에서 열림'}" title="${k.name}" style="--f:${k.floor};--w:${k.wall};--p:${k.panel}">${pro ? '' : '<i class="lock" aria-hidden="true"></i>'}</button>`).join('')
+      + `</div><p class="note">${pro ? '바닥, 벽, 허리 판재의 조합입니다. 보이는 모습만 바뀌고 손익 계산은 그대로입니다.' : `PRO를 열면 바닥, 벽, 허리 판재를 조합한 인테리어 ${SKINS.length}가지를 골라 3D 가게에 입힐 수 있습니다.`}</p></details>`;
+  });
+}
+document.addEventListener('click', e => {
+  const bt = e.target.closest('[data-skin]'); if (!bt) return;
+  if (!isPro()) return gate();
+  save.skin = +bt.dataset.skin; keep(); document.querySelectorAll('[data-skin]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.skin === save.skin));
+  if (mode === 'run') { roomKey = ''; runRoom(); } else if (document.body.dataset.tab === 'auto' && life) reelRoom(); else redraw();
+});
 const crowdOf = r => r.status === 'dead' ? 0 : Math.max(1, Math.min(6, Math.round(Math.min(r.peak.come, r.peak.can) / 5))); // 가장 바쁜 한 시간에 받는 주문 5건마다 손님 한 명
 const redraw = () => ({ duel: renderDuel, level: renderLevel, brace: renderBrace })[mode]?.();
 function paintShop(ctx, d, r, crowd = crowdOf(r), name = '') {
@@ -310,7 +328,7 @@ function paintShop(ctx, d, r, crowd = crowdOf(r), name = '') {
   (async () => {
     try {
       room3d ??= await import('../src/room3d.js');
-      if (view3d && shopNow === d) room3d.mountRoom($('room3d'), { room: d.room, layout: d.layout, nextItemId: d.nextItemId, phase: 'service', turn: 0, staff: d.staff, crowd, look: LOOK[d.lv[6]], last: { wait: r.peakWait } }, { selected: -1, measure: true, tool: 'table', rotation: 0 }, () => {});
+      if (view3d && shopNow === d) room3d.mountRoom($('room3d'), { room: d.room, layout: d.layout, nextItemId: d.nextItemId, phase: 'service', turn: 0, staff: d.staff, crowd, look: lookOf(d.lv[6]), last: { wait: r.peakWait } }, { selected: -1, measure: true, tool: 'table', rotation: 0 }, () => {});
     } catch { view3d = false; redraw(); say('이 기기에서는 3D를 쓸 수 없어 평면으로 보여 드립니다.'); }
   })();
 }
@@ -401,9 +419,9 @@ function levelUp(st, detail) {
   const last = no === LEVELS.length, stay = no >= FREE && !isPro();
   $('up-title').textContent = last ? '전 레벨 완료!' : stay ? '무료 레벨 완료!' : 'LEVEL UP!';
   $('up-stars').innerHTML = '<i>★</i>'.repeat(st) + '☆'.repeat(3 - st); $('up-stars').setAttribute('aria-label', `별 ${st}개`);
-  $('up-path').textContent = last ? '간판 열 개에 모두 불이 켜졌습니다' : stay ? `레벨 ${no + 1} ${LEVELS[no].name}부터는 프로입니다` : `레벨 ${no} ${lv.name} → 레벨 ${no + 1} ${LEVELS[no].name}`;
+  $('up-path').textContent = last ? '간판 열 개에 모두 불이 켜졌습니다' : stay ? `레벨 ${no + 1} ${LEVELS[no].name}부터는 PRO입니다` : `레벨 ${no} ${lv.name} → 레벨 ${no + 1} ${LEVELS[no].name}`;
   $('up-detail').textContent = detail || ''; $('up-learn').textContent = lv.learn + (last ? ' 이제 자유 플레이가 열립니다.' : '');
-  $('up-next').textContent = last ? '레벨 목록으로' : stay ? '프로 보기' : '다음 단계로';
+  $('up-next').textContent = last ? '레벨 목록으로' : stay ? 'PRO 보기' : '다음 단계로';
   const ask = lv.more === 'trend' ? `지금 팔리는 메뉴와 가게는 푸렌드가 계속 올립니다. <a data-go="insta" target="_blank" rel="noopener">푸렌드 인스타그램</a> · <a data-go="mail">푸드 트렌드 교육 문의</a>`
     : lv.name === 'AI 운영' ? `발주와 장부를 AI에게 맡기는 과정은 강의에서 직접 보여 드립니다. <a data-go="study" target="_blank" rel="noopener">AI 수업 자료</a> · <a data-go="youtube" target="_blank" rel="noopener">유튜브</a> · <a data-go="mail">교육 문의</a>` : '';
   $('up-ask').hidden = !ask; $('up-ask').innerHTML = ask; links($('up-ask'));
@@ -421,12 +439,12 @@ $('up-more').onclick = () => { $('levelup').close(); if (mode === 'duel') startD
 $('up-home').onclick = () => { $('levelup').close(); home(); };
 
 function paintGate() {
-  $('buy').hidden = $('restore').hidden = !native; $('buy').textContent = `프로 열기 ${price}`; $('calc-open').textContent = native ? `프로 열기 ${price}` : '프로 열기';
-  if (!native) $('gate-note').textContent = '프로는 iOS·Mac 앱에서 엽니다. 앱은 아직 준비 중입니다.';
+  $('buy').hidden = $('restore').hidden = !native; $('buy').textContent = `PRO 열기 ${price}`; $('calc-open').textContent = native ? `PRO 열기 ${price}` : 'PRO 열기';
+  if (!native) $('gate-note').textContent = 'PRO는 iOS·Mac 앱에서 엽니다. 앱은 아직 준비 중입니다.';
 }
 function gate() {
-  $('gate-list').innerHTML = `<li><b>레벨 ${FREE + 1}~${LEVELS.length}</b> ${LEVELS.slice(FREE).map(L => L.name).join(', ')}</li>`
-    + '<li><b>내 창업 계산기</b> 레벨에서 고른 것을 내 숫자로: 월 손익, 손익분기, 회수 기간, 내 시급</li><li><b>자유 플레이</b> 동네, 가진 돈, 가게를 직접 골라 버티기</li>';
+  $('gate-list').innerHTML = `<li><b>레벨 ${FREE + 1}~${LEVELS.length}</b> ${LEVELS.slice(FREE).map(L => L.name).join(', ')}. 마케팅과 AI 운영을 숫자로 연습합니다</li>`
+    + `<li><b>내 창업 계산기</b> 예시 대신 내 동네와 내 숫자로: 월 손익, 손익분기, 회수 기간, 내 시급</li><li><b>인테리어 ${SKINS.length}가지</b> 바닥, 벽, 판재 조합을 골라 3D 가게에 입히기</li><li><b>자유 플레이</b> 동네, 가진 돈, 가게를 직접 골라 버티기</li>`;
   if (native) $('gate-note').textContent = '';
   paintGate(); $('gate').showModal();
 }
@@ -523,9 +541,15 @@ $('lesson-prev').onclick = () => { page--; paintLesson(); };
 $('lesson-next').onclick = () => { if (page < 2) { page++; return paintLesson(); } if (les < IN_GAME - 1) return lesson(les + 1); $('lesson').close(); $('ask').scrollIntoView({ block: 'center' }); };
 $('lesson').onclose = () => { if (mode === 'home') home(save.ai.slice(0, IN_GAME).every(Boolean) ? `여기까지가 게임에서 보는 수업입니다. 나머지는 강의에서 직접 보여 드립니다(${CLASS}).` : ''); };
 // 밖으로 나가는 링크: 푸렌드 인스타그램, 수업 자료, 유튜브, 교육 문의 메일. 직접 누를 때만 열린다(앱에서는 app/App.swift가 밖의 브라우저로 넘긴다).
+// 푸렌드와 AI 교육 안내(글은 알렉스 2026-12-11): 첫 탭 아래, 장 넘기기의 결말, 둘째 탭의 끝에 같은 상자가 나온다
+const PROMO = '<div><h3>매일 업데이트 되는 최신 한국·글로벌 F&amp;B 트렌드가 궁금하시다면?</h3><p>푸드 트렌드, 푸렌드(FOOREND)에서 지금 한국 뿐만 아니라 해외에서도 잘 팔리는 메뉴부터 핫한 F&amp;B 소식까지 전부 받아보세요!</p>'
+  + '<p><a class="secondary" data-go="news" target="_blank" rel="noopener">푸렌드 받아보기</a><a class="text-link" data-go="insta" target="_blank" rel="noopener">푸렌드 인스타그램</a></p></div>'
+  + '<div><h3>AI, 시작하고 싶은데 아직 어려운 분이라면?</h3><p>익숙하지만 어렵게 느끼고 있던 F&amp;B 매장 본사 직원들부터 아예 처음 써보는 점장들까지 단 두 시간만에 각자의 업무 자동화 및 발주 앱 등을 만들 수 있었던 AI 교육을 경험해보세요!</p>'
+  + '<p class="star">*간단한 설명부터 직접 시연은 물론, 교육을 듣는 분들과 함께 각자에 맞는 도구를 현장에서 함께 AI로 만들어보는 것까지 합니다!</p>'
+  + `<p><a class="secondary" data-go="mail">교육·강의 문의 메일 쓰기</a><span class="fee">${CLASS}</span><a class="text-link" data-go="study" target="_blank" rel="noopener">AI 수업 자료</a><a class="text-link" data-go="youtube" target="_blank" rel="noopener">유튜브</a></p></div>`;
 const GO = { insta: INSTA, news: NEWS, study: STUDY, youtube: YOUTUBE, mail: `mailto:${MAIL}?subject=${encodeURIComponent('교육·강의 문의 (OPEN IN SEOUL)')}` };
 function links(root) { root.querySelectorAll('[data-go]').forEach(a => { a.href = GO[a.dataset.go]; }); }
-links(document);
+$('life-next').innerHTML = PROMO; links(document);
 
 // ── 아래 탭: OPEN IN SEOUL(levels), N번의 도전(auto), 내 창업 계산기(calc). 레벨 안에 들어가 있는 동안에는 탭을 감춘다(style.css).
 function tab(name) {
@@ -534,16 +558,38 @@ function tab(name) {
   $('tabs').querySelectorAll('button').forEach(bt => bt.setAttribute('aria-current', bt.dataset.tab === name ? 'page' : 'false'));
   if (name === 'calc') paintCalc(); if (name === 'auto') paintLife();
   if (name !== 'auto' && reel && !ended && !reel.paused) $('reel-pause').click(); // 다른 탭으로 가면 재생을 멈춰 둔다
-  if (name !== 'auto') room3d?.pauseRoom(); else if (life) reelRoom();
+  if (name === 'auto') { if (life) reelRoom(); } else if (name !== 'calc' || isPro()) room3d?.pauseRoom(); // 계산기 예시는 3D를 쓴다(paintCalc)
+  if (name === 'levels' && room3d) { if (mode === 'run') { roomKey = ''; runRoom(); } else redraw(); } // 3D 그림은 한 장뿐이라 다른 탭이 가져갔으면 되찾아 온다
   toTop();
 }
 $('tabs').onclick = e => { const t = e.target.closest('button')?.dataset.tab; if (t) tab(t); };
 
-// ── 계산기(프로): 열려 있을 때만 calc/의 파일을 읽는다. 웹에 올릴 때 calc/ 폴더를 빼도 나머지는 그대로 돈다.
-let calcOn = false;
+// ── 계산기: 프로가 아니면 예시 화면(칸은 잠김, 숫자와 그림은 예시)을 보여 주고, 프로면 calc/의 파일을 읽어 진짜 계산기를 붙인다. 웹에 올릴 때 calc/ 폴더를 빼도 나머지는 그대로 돈다.
+let calcOn = false, demoOn = false;
+function calcDemo() { // 숫자는 levels.js의 CALC_DEMO(계산기 기본값으로 낸 것)
+  const D = CALC_DEMO, I = D.input, man = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / 1e4).toLocaleString()}만 원`, w = v => `${v < 0 ? '−' : ''}${Math.abs(v).toLocaleString()}원`, p = v => +(v * 100).toFixed(1) + '%';
+  if (!demoOn) {
+    demoOn = true;
+    const top = Math.max(...D.months), ex = '<b class="demo-tag">예시</b>';
+    const sec = (title, rows) => `<section class="demo-sec"><h3>${title}</h3><div class="demo-fields">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b><i class="lock" role="img" aria-label="잠김"></i></div>`).join('')}</div></section>`;
+    $('calc-demo').innerHTML = `<p class="edition">${ex} ${D.where}</p>`
+      + `<div class="demo-figs"><figure><div class="room" id="calc-room" role="img" aria-label="예시 가게의 3D 그림"></div><figcaption>${ex} 3D 가게입니다. PRO에서는 내 평수와 좌석으로 바뀝니다.</figcaption></figure>`
+      + `<figure><div class="demo-bars" role="img" aria-label="예시 가게의 월별 매출 막대 그래프">${D.months.map((m, i) => `<i style="height:${Math.round(m / top * 100)}%"><span>${i + 1}</span></i>`).join('')}</div><figcaption>${ex} 1~12월 매출입니다(${Math.min(...D.months).toLocaleString()}만~${top.toLocaleString()}만 원). PRO에서는 내 동네의 계절 흐름으로 바뀝니다.</figcaption></figure></div>`
+      + `<dl class="nums demo-nums">${[['월 매출', man(D.out.revenue)], ['월 손익', man(D.out.profit)], ['손익분기', `하루 손님 ${D.out.breakevenCustomers}명`], ['처음 드는 돈', man(D.out.initial)], ['회수 기간', D.out.paybackMonths ? `${Math.ceil(D.out.paybackMonths)}개월` : '적자라 회수 못 함'], ['사장 시급', w(D.out.ownerHourly)]].map(([k, v]) => `<div><dt>${k} ${ex}</dt><dd>${v}</dd></div>`).join('')}</dl>`
+      + sec('매장', [['평수', I.pyeong + '평'], ['좌석', I.seats + '석'], ['주 영업일', I.openDays + '일'], ['하루 영업시간', I.openHours + '시간']])
+      + sec('매출', [['결제 1건 금액', w(D.ticket)], ['하루 손님', D.customers + '명']])
+      + sec('사람', [[D.staff.role, `${D.staff.count}명 · 시급 ${w(D.staff.amount)}`], ['일하는 시간', `하루 ${D.staff.hoursPerDay}시간 · 주 ${D.staff.daysPerWeek}일`], ['사장', `하루 ${I.ownerHoursPerDay}시간 · 주 ${I.ownerDaysPerWeek}일`]])
+      + sec('원가', D.menu.map(m => [m.name, `매출의 ${p(m.share)} · 원가율 ${p(m.costRate)}`]))
+      + sec('매달 나가는 돈', [['월세', man(I.rent)], ['관리비', man(I.maintenance)], ['전기·가스·수도', man(I.utilities)], ['통신·포스', man(I.telecom)], ['세무 기장', man(I.keeping)], ['보험', man(I.insurance)], ['마케팅', man(I.marketing)], ['카드 수수료', p(I.cardRate)], ['포장재·소모품', p(I.suppliesRate)], ['4대보험 사업주 부담', p(I.socialInsurance)], ['대출 금액', man(I.loan)], ['대출 금리', p(I.loanRate)]])
+      + sec('처음 드는 돈', [['보증금', man(I.deposit)], ['권리금', man(I.keyMoney)], ['인테리어', man(I.interior)], ['설비 공사', man(I.facility)], ['집기·주방기물', man(I.equipment)], ['개업 행정·보험', man(I.openingAdmin)], ['재료 첫 구매', man(I.initialStock)]])
+      + '<p class="note">예시의 숫자는 서울시 상권 자료의 그 동네 평균과 계산기의 기본 가정으로 낸 것입니다. 실제 가게의 숫자가 아닙니다.</p>';
+  }
+  mount3d($('calc-room'), {}, 4, () => document.body.dataset.tab === 'calc' && !isPro());
+}
 function paintCalc() {
   const pro = isPro(); $('calc-lock').hidden = pro; $('planner').hidden = !pro;
-  if (!pro || calcOn) return;
+  if (!pro) return calcDemo();
+  if (calcOn) return;
   calcOn = true; import('./calc/page.js').then(m => m.mount($('planner'))).catch(() => { calcOn = false; $('planner').innerHTML = '<p class="note">계산기를 불러오지 못했습니다.</p>'; });
 }
 $('calc-open').onclick = gate;
@@ -588,8 +634,11 @@ function openRun() {
 const MORE = {
   trend: `최신 트렌드를 고르고 싶다면 <a data-go="news" target="_blank" rel="noopener">푸렌드 뉴스레터</a>와 <a data-go="insta" target="_blank" rel="noopener">푸렌드 인스타그램</a>에서 지금 잘 팔리는 메뉴와 가게를 봅니다. 푸드 트렌드 교육은 <a data-go="mail">메일로 문의</a>해 주세요(${CLASS}).`,
   ai: `직접 만드는 과정은 <a data-go="study" target="_blank" rel="noopener">AI 수업 자료</a>와 <a data-go="youtube" target="_blank" rel="noopener">유튜브</a>에 있고, 내 가게 일로 해 보는 교육은 <a data-go="mail">메일로 문의</a>해 주세요(${CLASS}).`,
-  calc: '프로에서는 세 번째 탭 ‘내 창업 계산기’에 후보지마다 내 월세, 인건비, 원가를 넣어 손익분기와 회수 기간까지 견줄 수 있습니다.',
+  calc: 'PRO에서는 세 번째 탭 ‘내 창업 계산기’에 후보지마다 내 월세, 인건비, 원가를 넣어 손익분기와 회수 기간까지 견줄 수 있습니다.',
 };
+const EDU_LEVEL = { 마케팅: '마케팅', AI: 'AI 운영' }; // 안내 글의 말 → 그 내용을 숫자로 연습하는 레벨 이름
+const edu = (what, pro) => pro ? `<div class="run-lock"><p><b>PRO가 열려 있습니다.</b> 처음 화면의 레벨 ‘${EDU_LEVEL[what]}’에서 숫자로 연습해 보세요.</p></div>`
+  : `<div class="run-lock"><p><b>좀 더 실무에 쓸 수 있는 ${what} 교육이 필요하시다면?</b> PRO 버전을 열어주세요!</p><button type="button" class="secondary" data-gate>PRO 열기</button></div>`;
 let pctTimer = 0;
 function runLamps(lit, to = lit) { // lit곳이 켜진 채로 그린 뒤, to곳만 남을 때까지 뒤에서부터 끈다
   const me = seat(R.moves) - 1, box = $('run-lamps');
@@ -603,7 +652,7 @@ function runLamps(lit, to = lit) { // lit곳이 켜진 채로 그린 뒤, to곳�
 async function mount3d(host, set, crowd, live) {
   try {
     const d = demoDesign(set); room3d ??= await import('../src/room3d.js');
-    if (live()) room3d.mountRoom(host, { room: d.room, layout: d.layout, nextItemId: d.nextItemId, phase: 'service', turn: 0, staff: d.staff, crowd, look: LOOK[set[6] ?? 1], last: { wait: 0 } }, { selected: -1, measure: false, tool: 'table', rotation: 0 }, () => {});
+    if (live()) room3d.mountRoom(host, { room: d.room, layout: d.layout, nextItemId: d.nextItemId, phase: 'service', turn: 0, staff: d.staff, crowd, look: lookOf(set[6] ?? 1), last: { wait: 0 } }, { selected: -1, measure: false, tool: 'table', rotation: 0 }, () => {});
   } catch { host.hidden = true; } // 3D를 못 쓰는 기기에서는 창과 글만으로 진행한다
 }
 function runRoom() {
@@ -619,12 +668,11 @@ function paintRun(turn = true) {
   runLamps(lit, p.type === 'pick' ? lit : p.left); runRoom();
   let html = '';
   if (p.type === 'pick') {
-    const st = p.step, got = R.picks[st.id], locked = st.pro && !pro, f = fact(st.id, R.s, R.label), o = st.options[got], T = x => fill(x, R.group);
-    html = `<p class="run-when">${st.when} · ${st.topic}${st.pro ? '<small>프로</small>' : ''}</p><h2>${T(st.ask)}</h2><p class="run-basis"><b>기준</b>폐업 이유 ${st.guard.map(g => `${g + 1}위 ${WHY[g].name}`).join(', ')}</p>${f ? `<p class="run-fact"><b>기록</b>${f}</p>` : ''}`
-      + `<div class="choices">${st.options.map((x, i) => `<button type="button" data-pick="${i}" aria-pressed="${got === i}"${got != null || locked ? ' disabled' : ''}>${T(x.text)}</button>`).join('')}</div>`
-      + (o ? `<div class="run-result" data-tone="${o.move < -2 ? 'best' : o.move < 0 ? 'fine' : 'poor'}" role="status"><b>${grade(o.move)}</b><p>${T(o.why)}</p><p class="learn">${st.learn}</p><p class="run-move">내 가게 자리: ${seat(R.moves.slice(0, -1))}번째 → ${me}번째</p>${st.more ? `<p class="up-ask">${MORE[st.more]}</p>` : ''}</div>`
-        : locked ? `<div class="run-lock"><p><b>여기부터는 프로에서 고릅니다.</b> ${STEPS.filter(t => t.pro).map(t => t.topic).join(', ')} 선택이 열립니다. 고르지 않고 넘어가면 내 가게 자리는 그대로이고, 기록은 끝까지 볼 수 있습니다.</p><button type="button" class="secondary" data-gate>프로 열기</button></div>` : '');
-    $('run-next').disabled = !o && !locked; $('run-next').textContent = o || !locked ? '다음 장' : '고르지 않고 넘어가기';
+    const st = p.step, got = R.picks[st.id], f = fact(st.id, R.s, R.label), o = st.options[got], T = x => fill(x, R.group);
+    html = `<p class="run-when">${st.when} · ${st.topic}</p><h2>${T(st.ask)}</h2><p class="run-basis"><b>기준</b>폐업 이유 ${st.guard.map(g => `${g + 1}위 ${WHY[g].name}`).join(', ')}</p>${f ? `<p class="run-fact"><b>기록</b>${f}</p>` : ''}`
+      + `<div class="choices">${st.options.map((x, i) => `<button type="button" data-pick="${i}" aria-pressed="${got === i}"${got != null ? ' disabled' : ''}>${T(x.text)}</button>`).join('')}</div>`
+      + (o ? `<div class="run-result" data-tone="${o.move < -2 ? 'best' : o.move < 0 ? 'fine' : 'poor'}" role="status"><b>${grade(o.move)}</b><p>${T(o.why)}</p><p class="learn">${st.learn}</p><p class="run-move">내 가게 자리: ${seat(R.moves.slice(0, -1))}번째 → ${me}번째</p>${st.more ? `<p class="up-ask">${MORE[st.more]}</p>` : ''}</div>${st.edu ? edu(st.edu, pro) : ''}` : '');
+    $('run-next').disabled = !o; $('run-next').textContent = '다음 장';
   } else if (!last) {
     const on = me <= p.left, w = WHY[p.why], sh = shock(p.why, R.s), mine = STEPS.filter(t => t.guard.includes(p.why) && R.picks[t.id] >= 0);
     html = `<p class="run-when">문을 연 지 ${p.years}년 · 폐업 이유 ${p.why + 1}위</p><h2>${w.full}</h2>`
@@ -643,15 +691,13 @@ function paintRun(turn = true) {
       + `<details class="run-events"><summary>이 조건의 가게가 지나온 해 <small>사건이 있던 해의 폐업 비율(기록)</small></summary><ol class="run-review">${events(R.s).map(r => `<li><span>${r.name}<small>${r.text}${r.prior == null ? '' : `. ${r.before}에는 ${share(r.prior, 1)}`}</small></span><b>${share(r.rate, 1)}</b></li>`).join('')}</ol></details>`
       + '<p class="note">내 가게 자리는 이 게임이 정한 규칙입니다(50번째에서 시작해 가장 좋은 선택이면 8칸 앞으로, 나쁘지 않은 선택이면 2칸 앞으로, 아쉬운 선택이면 8칸 뒤로). 문을 닫은 가게 수는 서울시 인허가 기록이고, 폐업 이유의 순서는 ' + WHY_SOURCE + '에서 왔습니다. 내 가게가 그 안에 드는지는 게임이며 실제 생존 확률이 아닙니다.</p>'
       + '<p class="life-actions"><button type="button" class="primary" data-again>같은 조건으로 다시 열기</button><button type="button" class="secondary" data-home>조건 바꾸기</button></p>'
-      + `<div class="ask"><p><b>선택의 이유를 내 가게에 맞춰 배우고 싶다면</b> AI 빌더 알렉스가 메뉴 트렌드와 마케팅, AI로 가게 일을 줄이는 법을 직접 시연하는 교육과 강의를 엽니다. 선택 하나를 3D 가게에서 숫자까지 따져 보려면 처음 화면 아래의 레벨에서 연습합니다.</p><p class="fee"><b>${CLASS}</b><span>AI 교육 · 푸드 트렌드 교육</span></p>`
-      + '<p><a class="secondary" data-go="mail">교육·강의 문의 메일 쓰기</a><a class="text-link" data-go="insta" target="_blank" rel="noopener">푸렌드 인스타그램</a><a class="text-link" data-go="study" target="_blank" rel="noopener">AI 수업 자료</a><a class="text-link" data-go="youtube" target="_blank" rel="noopener">유튜브</a></p></div>';
+      + `<section class="next">${PROMO}</section>`;
   }
   $('run-next').hidden = last; $('run-page').innerHTML = html; links($('run-page')); wrapNumbers($('run-page'));
   if (turn && !calm) { $('run-page').classList.remove('turn'); void $('run-page').offsetWidth; $('run-page').classList.add('turn'); }
 }
 $('run-go').onclick = openRun;
 $('run-next').onclick = () => {
-  const p = R.list[R.at]; if (p.type === 'pick' && R.picks[p.step.id] == null) R.picks[p.step.id] = -1; // 잠긴 선택을 건너뛴다
   R.at = R.out ? R.list.length - 1 : R.at + 1; toTop(); paintRun();
 };
 $('run-page').onclick = e => {
@@ -770,8 +816,9 @@ $('auto-past').onclick = e => { const n = e.target.closest('button')?.dataset.se
 
 // 화면 곳곳의 총 가게 수와 기준일, 무료·프로 안내
 document.querySelectorAll('.n-total').forEach(el => { el.textContent = num(N); }); document.querySelectorAll('.n-tries').forEach(el => { el.textContent = TRIES; }); document.querySelectorAll('.n-where').forEach(el => { el.textContent = WHERE; }); document.querySelectorAll('.gg-only').forEach(el => { el.hidden = PERMITS.gus.length <= SEOUL; }); document.querySelectorAll('.as-of').forEach(el => { el.textContent = PERMITS.asOf; });
-$('help-free').textContent = `레벨 1~${FREE}(${LEVELS.slice(0, FREE).map(L => L.name).join(', ')}), OPEN IN SEOUL의 선택 ${STEPS.filter(t => !t.pro).length}개와 위기 네 번, ${TRIES}번의 도전, AI 수업 ${IN_GAME}개는 무료입니다. 프로를 한 번 열면 OPEN IN SEOUL의 나머지 선택(${STEPS.filter(t => t.pro).map(t => t.topic).join(', ')}), 레벨 ${FREE + 1}~${LEVELS.length}(${LEVELS.slice(FREE).map(L => L.name).join(', ')}), 내 창업 계산기, 자유 플레이가 함께 열립니다.`;
-$('calc-note').textContent = `프로를 한 번 열면 레벨 ${FREE + 1}~${LEVELS.length}, 내 창업 계산기, 자유 플레이가 함께 열립니다.`;
+$('help-free').textContent = `OPEN IN SEOUL의 선택 ${STEPS.length}개와 위기 네 번, ${TRIES}번의 도전, 레벨 1~${FREE}(${LEVELS.slice(0, FREE).map(L => L.name).join(', ')}), AI 수업 ${IN_GAME}개, 내 창업 계산기의 예시 화면은 무료입니다. PRO를 한 번 열면 레벨 ${FREE + 1}~${LEVELS.length}(${LEVELS.slice(FREE).map(L => L.name).join(', ')}), 내 창업 계산기에 내 숫자 넣기, 인테리어 ${SKINS.length}가지, 자유 플레이가 함께 열립니다.`;
+$('calc-note').textContent = `PRO를 한 번 열면 계산기에 내 숫자 넣기, 레벨 ${FREE + 1}~${LEVELS.length}, 인테리어 ${SKINS.length}가지, 자유 플레이가 함께 열립니다.`;
+paintSkins();
 $('logo').innerHTML = logoSVG(); home();
 const linked = +new URLSearchParams(location.search).get('s'); // 공유받은 주소: 같은 번호의 가게를 바로 연다
 if (Number.isInteger(linked) && linked >= 1 && linked <= N) { tab('auto'); openLife(linked); }

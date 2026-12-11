@@ -9,6 +9,12 @@ import { MENUS, WAGE } from '../src/game.js';
 import { spots, verdict } from './game.js';
 
 export const FREE = 4;          // 무료로 여는 레벨 수(2026-12-11 알렉스: 직원 채용, 인테리어 예산, 위기 대비, 후보지 비교는 무료). 10으로 두면 결제 없이 전부 열린다.
+// 계산기 탭의 예시 화면(프로가 아닐 때 보인다, 알렉스 2026-12-11): calc/planner.js의 기본값으로 계산한 결과를 옮겨 적었다.
+// 웹에는 계산기 파일을 올리지 않아 숫자만 둔다. tests/calc.test.js가 계산기와 같은지 본다. months: 월별 매출(만 원)
+export const CALC_DEMO = { where: '성동구 성수2가3동 · 카페 · 1층 12평',
+  input: { pyeong: 12, seats: 18, openDays: 7, openHours: 11, rent: 2007000, maintenance: 180000, utilities: 600000, telecom: 100000, keeping: 120000, insurance: 50000, marketing: 300000, cardRate: 0.015, suppliesRate: 0.05, socialInsurance: 0.1, loan: 0, loanRate: 0.065, deposit: 20070000, keyMoney: 14049000, interior: 7200000, facility: 16000000, equipment: 7000000, openingAdmin: 180000, initialStock: 700000, ownerHoursPerDay: 9, ownerDaysPerWeek: 6 },
+  ticket: 8907, customers: 36, staff: { role: '파트타이머', amount: 10320, hoursPerDay: 5, daysPerWeek: 5, count: 2 }, menu: [{ name: '음료', share: 0.75, costRate: 0.25 }, { name: '디저트', share: 0.25, costRate: 0.35 }],
+  out: { revenue: 8862505, profit: -704883, breakevenCustomers: 41, initial: 65199000, paybackMonths: null, ownerHourly: -3004 }, months: [925, 836, 925, 896, 926, 896, 865, 865, 837, 897, 868, 897] };
 export const PRO_PRICE = 29000; // 프로 모드 1회 결제(사업계획서 기준). 앱에서는 스토어가 알려 주는 값을 보여 준다.
 
 const MAN = 1e4, SPOT = Object.fromEntries(spots().map(s => [s.name, s.id]));
