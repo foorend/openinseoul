@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f24d19" />
+    <meta
+      name="description"
+      content="여유로운 동네 카페 사장이 될까, 떼돈 버는 카페 대표님이 될까. 서울 다섯 상권 중 하나에 첫 카페를 열고 1월부터 12월까지 살아남는 경영 시뮬레이션."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="OPEN IN SEOUL : CAFE — 첫 1년" />
+    <meta property="og:description" content="카페를 열기 전에 게임에서 먼저 한 번 망해 보세요. 실제 서울 공공데이터로 월세·인건비·손님을 돌리고, 사장 시급까지 계산합니다." />
+    <meta property="og:url" content="https://openinseoul.foodtrend.news/" />
+    <meta property="og:image" content="https://openinseoul.foodtrend.news/assets/logo.png" />
+    <meta property="og:image:width" content="1024" />
+    <meta property="og:image:height" content="1024" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://openinseoul.foodtrend.news/assets/logo.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="./assets/logo-512.png" />
+    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+    <title>OPEN IN SEOUL : CAFE — 첫 1년 (v2 보관판)</title>
+    <meta name="robots" content="noindex" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/neodgm/neodgm-webfont@1.530/neodgm/style.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
+    <link rel="stylesheet" href="./styles.css?release=20261103a" />
+    <script type="importmap">{ "imports": { "three": "./assets/vendor/three/three.module.js", "three/addons/": "./assets/vendor/three/addons/" } }</script>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="topbar">
+        <button class="brand-lockup" id="brand-home" type="button" aria-label="첫 화면으로">
+          <span class="brand-mark">F.</span>
+          <span class="brand-copy">
+            <strong>OPEN IN SEOUL</strong>
+            <small>FOOREND GAME LAB / 001</small>
+          </span>
+        </button>
+        <div class="topbar-status" id="topbar-status" aria-live="polite"></div>
+        <div class="topbar-actions">
+          <button class="icon-button" id="sound-toggle" type="button" aria-label="소리 켜기">SOUND OFF</button>
+          <button class="icon-button" id="help-toggle" type="button" aria-label="도움말 열기">HOW TO</button>
+        </div>
+      </header>
+
+      <main id="screen" class="screen" tabindex="-1"></main>
+
+      <div id="source-bar" class="source-bar" aria-live="polite"></div>
+      <footer class="footer-strip">
+        <span>F&amp;B INSIGHT, BUILT INTO PLAY.</span>
+        <span>SEOUL · 2026</span>
+      </footer>
+    </div>
+
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+    <dialog id="help-dialog" class="help-dialog">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">OWNER'S MANUAL</p>
+          <h2>상권은 숫자지만,<br /><em>손님은 사람입니다.</em></h2>
+        </div>
+        <button class="icon-button" id="help-close" type="button">CLOSE</button>
+      </div>
+      <ol class="manual-list">
+        <li><strong>조사</strong><span>5개 상권은 실제 행정동의 서울시 상권분석서비스 공개 데이터(커피-음료)로 만들었습니다. 임대료·점포당 매출·점포 수·생존율을 비교하세요. 화면 아래 출처 바와 출처 사전에서 공공데이터 값과 게임 가정을 구분합니다.</span></li>
+        <li><strong>설계</strong><span>카페 유형·원두 등급·메뉴, 그리고 당신이 몇 시간 일할지 정하세요.</span></li>
+        <li><strong>운영</strong><span>'오늘 장부'에서 매출·비용·이익과 내 시급이 영업하는 동안 실시간으로 움직입니다. 키친·홀·입구 버튼<span class="desk-only">(1·2·3 키)</span>으로 사장을 세우고, 쉬기<span class="desk-only">(스페이스)</span>·자동<span class="desk-only">(0)</span>으로 내 시간을 씁니다. 결정을 하나 내리면 8× 버튼으로 빨리 감을 수 있습니다.</span></li>
+        <li><strong>개선</strong><span>마감 리포트의 장사 노트(◎/△)를 근거로 다음 달 메뉴·인력을 바꾸세요. 결산은 당신의 시급으로 나옵니다.</span></li>
+      </ol>
+      <p class="legal-note">상권의 임대료·경쟁·수요 수준은 서울시 상권분석서비스 공개 데이터(행정동 평균)를 바탕으로 하며, 손님 행동·시간대 분포·권리금 등은 게임 가정입니다. 개별 점포의 실제 매출·시세가 아니며 투자 조언이 아닙니다.</p>
+    </dialog>
+
+    <script type="module" src="./src/main.js?release=20261103a"></script>
+  </body>
+</html>

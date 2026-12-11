@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fafaf7">
+<meta name="description" content="서울에서 문을 연 외식업 가게 가운데 지금도 불이 켜진 곳은 몇 곳일까요. 인허가 기록으로 살아남은 비율을 보고, 버튼 한 번으로 그 가운데 한 가게의 한살이를 열어 보고, 레벨 열 개로 가게를 여는 선택을 익힙니다.">
+<title>간판 불 지키기 · OPEN IN SEOUL</title><link rel="icon" href="data:,">
+<link rel="preload" href="fonts/Pretendard-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"../assets/vendor/three/build/three.module.js"}}</script><script type="module" src="app.js"></script>
+</head><body data-mode="home" data-tab="levels" data-lamp="on">
+<header class="mast"><div class="shell mast-inner"><a class="brand" href="../" id="logo" aria-label="OPEN IN SEOUL"></a><span class="by">by FOOREND</span>
+  <div class="nav"><button type="button" id="go-home" hidden>← 레벨 목록</button><button type="button" id="music" aria-pressed="false">음악</button><button type="button" id="help">게임 방법</button></div></div></header>
+<main class="shell">
+
+<div id="tab-levels">
+<section class="intro">
+  <div>
+    <p class="edition" id="where"></p>
+    <h1 class="sign odds" id="odds" aria-live="polite"><b id="odds-alive"></b><i>/</i><span id="odds-total"></span><em id="odds-rate"></em></h1>
+    <p class="lede" id="odds-line"></p>
+  </div>
+  <div class="stats">
+    <div><small id="k1"></small><strong id="v1"></strong></div>
+    <div><small id="k2"></small><strong id="v2"></strong></div>
+    <div><small id="k3"></small><strong id="v3"></strong></div>
+  </div>
+</section>
+
+<section id="home" aria-label="레벨 목록">
+  <section class="funnel" aria-label="조건을 골라 좁혀 보기">
+    <div class="pickers">
+      <label class="field"><span>자치구</span><select id="f-gu"></select></label>
+      <div class="field"><span id="f-group-label">업종</span><div class="seg" id="f-group" role="group" aria-labelledby="f-group-label"></div></div>
+      <div class="field" id="f-kind-field" hidden><span id="f-kind-label">업태 <small>하나를 골라야 열 수 있습니다</small></span><div class="seg" id="f-kind" role="group" aria-labelledby="f-kind-label"></div></div>
+    </div>
+    <p class="funnel-next"><button type="button" class="primary" id="run-go">이곳에서 열기</button><span id="run-hint"></span></p>
+    <ol class="ladder" id="ladder"></ol>
+    <div class="lamps" id="lamps" role="img"></div>
+    <p class="note" id="odds-note"></p>
+  </section>
+  <p class="ticker"><span id="home-ticker" role="status"></span><span id="home-meta"></span></p>
+  <h2 class="group" id="free-title"></h2>
+  <ol class="signs" id="signs-free"></ol>
+  <div id="pro-row">
+    <h2 class="group"><span id="pro-title"></span> <small>프로</small><small id="pro-tag"></small></h2>
+    <ol class="signs" id="signs-pro"></ol>
+    <ol class="signs"><li><button type="button" class="signboard" id="calc-row" data-state="off"><small>＋</small><b>내 창업 계산기</b><em>레벨에서 고른 것을 내 숫자로 다시 계산합니다</em><span class="go">프로</span></button></li>
+      <li><button type="button" class="signboard" id="free-play"><small>＋</small><b>자유 플레이</b><em id="free-note"></em></button></li></ol>
+  </div>
+  <h2 class="group">AI 수업 <small>식당 주방으로 배우는, AI에게 일 맡기는 법</small></h2>
+  <ol class="signs" id="lessons"></ol>
+  <div class="ask" id="ask"></div>
+</section>
+
+<section class="run" id="run" hidden aria-label="가게를 열고 한 장씩 넘기기">
+  <div class="run-bar"><span id="run-step"></span><div class="run-progress" aria-hidden="true"><u id="run-fill"></u></div><p class="run-odds" role="status"><span>살아남은 가게<small id="run-seat"></small></span><b id="run-pct"></b></p></div>
+  <div class="run-grid">
+    <div class="run-scene">
+      <div class="room" id="run-room" role="img" aria-label="내 가게의 3D 그림. 고른 것에 따라 마감, 일하는 사람, 손님 수가 바뀝니다."><p class="rent" id="run-rent" hidden>임대</p></div>
+      <div class="lamps run-lamps" id="run-lamps" role="img"></div>
+      <p class="note" id="run-lamp-note">창 100개는 같은 조건으로 문을 연 가게 100곳이고, 테두리가 있는 창이 내 가게입니다. 가구 모델은 AI(Meshy)로 만들었습니다.</p>
+    </div>
+    <div class="run-page" id="run-page"></div>
+  </div>
+  <div class="action run-action"><button type="button" class="primary" id="run-next">다음 장</button></div>
+</section>
+
+<div class="game-grid" id="grid" hidden>
+  <section class="stage" aria-label="게임 화면">
+    <div class="machine">
+      <div class="screen-head"><b id="screen-title">밤 골목</b><span id="screen-meta"></span></div>
+      <div class="screen" id="night-wrap"><canvas id="night" tabindex="0" aria-label="가게 500곳의 간판. 화살표 키로 가게를 고릅니다.">가게 500곳의 간판을 그린 그림입니다. 옆의 ‘더 잘 버틴 가게’와 ‘덜 버틴 가게’ 버튼으로도 가게를 고를 수 있습니다.</canvas><p id="night-empty">가게 500곳이 들어설 골목입니다.<br>동네를 고르고 문을 열어 보세요.</p></div>
+      <div class="screen" id="shop-wrap" hidden><canvas id="shop" role="img" aria-label="위에서 내려다본 가게 안. 가장 바쁜 시간의 손님과 직원이 움직입니다."></canvas><div id="room3d" hidden></div><p id="closed" hidden>임대</p></div>
+      <div class="viewbar" id="viewbar" hidden><span id="view-note"></span></div>
+      <div class="screen" id="board-wrap" hidden><ul id="board"></ul></div>
+      <ul class="legend" id="legend"></ul>
+      <p class="ticker"><span id="ticker"></span></p>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="ticket" id="brief" aria-label="이번 레벨" hidden>
+      <div class="ticket-head"><span id="brief-name"></span><span class="dots" id="dots" aria-hidden="true"></span></div>
+      <div class="ticket-body">
+        <p id="brief-text"></p>
+        <p class="note" id="brief-goal"></p>
+      </div>
+    </section>
+
+    <form class="ticket" id="setup">
+      <div class="ticket-head"><span>개업 준비</span></div>
+      <div class="ticket-body">
+        <label class="field"><span>동네</span><select id="area"></select></label>
+        <p class="note" id="area-note"></p>
+        <label class="field" id="capital-field"><span>가진 돈 <output id="capital-out" for="capital"></output></span><input type="range" id="capital" min="3000" max="20000" step="500" value="7000"></label>
+        <p class="note" id="capital-note">대출은 가진 돈만큼까지 받는다고 가정합니다.</p>
+      </div>
+    </form>
+
+    <section class="ticket" id="alley" aria-label="골목 결과" hidden>
+      <div class="ticket-head"><span id="alley-where"></span><button type="button" class="link" id="change">동네·돈 바꾸기</button></div>
+      <div class="ticket-body">
+        <p class="count"><b id="lit">0</b><span id="lit-of"></span></p>
+        <p class="got" id="town-got" hidden></p>
+      </div>
+      <div class="store" id="store" hidden>
+        <div class="store-head"><small id="store-rank"></small><span><button type="button" id="prev" aria-label="더 잘 버틴 가게">←</button><button type="button" id="next" aria-label="덜 버틴 가게">→</button></span></div>
+        <h2 id="store-title"></h2>
+        <p id="store-desc"></p>
+        <div class="windows" id="store-win" aria-hidden="true"></div>
+        <p id="store-lit"></p>
+        <p class="note" id="store-out"></p>
+      </div>
+    </section>
+
+    <div class="action"><p id="status" role="status"></p><button type="button" id="primary" class="primary"></button></div>
+
+    <section class="ticket" id="book" aria-label="장부" hidden>
+      <div class="ticket-head"><span id="book-title"></span><button type="button" class="link" id="leave">가게 바꾸기</button></div>
+      <div class="ticket-body">
+        <p class="got" id="got" hidden></p>
+        <h2 id="verdict"></h2>
+        <p class="note" id="cause"></p>
+        <div class="windows" id="wins" aria-hidden="true" hidden></div>
+        <p class="learn" id="learn" hidden></p>
+        <details id="more"><summary>숫자로 보기</summary>
+          <canvas id="curve" role="img" aria-label="36개월 동안 남은 현금 그래프"></canvas>
+          <dl class="nums" id="nums"></dl>
+          <ul class="rows" id="rows"></ul>
+        </details>
+        <h3 id="chips-title"></h3>
+        <ol class="chips" id="chips"></ol>
+      </div>
+    </section>
+  </aside>
+
+  <section class="below" id="knobs" hidden>
+    <div class="section-title"><h2 id="knobs-title"></h2><small id="knobs-note"></small></div>
+    <div id="knob-list"></div>
+  </section>
+
+  <section class="below" id="facts" hidden>
+    <div class="fact"><h3>업종별로 불이 켜진 비율</h3><ul class="cats" id="cats"></ul></div>
+    <div class="fact"><h3>불을 가장 많이 끈 위기</h3><ol class="worst" id="worst"></ol></div>
+    <p class="note" id="lit-note"></p>
+  </section>
+
+  <section class="below" id="fixes" hidden>
+    <div class="section-title"><h2>가게 고치기</h2><small id="pips"></small></div>
+    <div class="fix-grid" id="fix-grid"></div>
+  </section>
+</div>
+</div>
+
+<div id="tab-auto" hidden>
+<section class="intro">
+  <div>
+    <p class="edition">무료 · 무작위</p>
+    <h1 class="sign"><span class="n-tries"></span>번의 도전</h1>
+    <p class="lede">지금까지 <span class="n-where">서울</span>에서 영업 신고를 한 외식업 가게는 <span class="n-total"></span>곳입니다. 버튼을 누르면 그 가운데 한 곳이 무작위로 당신의 가게가 됩니다. 동네도, 업종도, 결말도 고를 수 없습니다. 문을 연 해부터 한 해씩 지나가고, 어떻게 됐는지는 끝에 나옵니다.</p>
+    <p class="lede duel-line">운이 아니라 내 선택으로 승부하고 싶다면, 자리와 업종을 직접 고르고 장마다 선택으로 살아남을 확률을 높여 가는 OPEN IN SEOUL을 해 보세요.</p>
+    <p><button type="button" class="secondary" id="to-levels">OPEN IN SEOUL에서 직접 고르기</button></p>
+  </div>
+</section>
+<section class="reel" id="reel" hidden aria-label="가게의 한살이">
+  <div class="reel-top"><p class="edition" id="reel-no"></p>
+    <div class="reel-ctl" id="reel-ctl"><button type="button" id="reel-pause" aria-pressed="false">멈춤</button><button type="button" id="reel-fast" aria-pressed="false">빠르게</button><button type="button" id="reel-step">다음 줄</button><button type="button" id="reel-skip">결말로</button></div></div>
+  <div class="reel-grid">
+    <div class="reel-scene">
+      <div class="reel-clock"><p class="reel-year" id="reel-year" aria-hidden="true"></p>
+      <p class="reel-age" id="reel-age" role="status"></p>
+      <div class="reel-windows" id="reel-windows" aria-hidden="true"></div></div>
+      <div class="room" id="reel-room" role="img" aria-label="가게 그림. 장마다 손님 수가 달라집니다."><p class="rent" id="reel-rent" hidden>임대</p></div>
+      <p class="note">창 하나가 한 해입니다. 가게 그림은 모든 업태에 같은 예시이고, 가구 모델은 AI(Meshy)로 만들었습니다.</p>
+    </div>
+    <div class="reel-story">
+      <ol class="reel-dots" id="reel-dots" aria-hidden="true"><li>기</li><li>승</li><li>전</li><li>결</li></ol>
+      <div class="reel-page" id="reel-page"><h2><i id="reel-mark"></i><span id="reel-title"></span></h2><div id="reel-lines" aria-live="polite"></div></div>
+      <div class="reel-end" id="reel-end" hidden><p class="edition" id="reel-end-when"></p><h2 id="reel-end-line"></h2><p class="lede" id="reel-end-sum"></p></div>
+    </div>
+  </div>
+</section>
+<div class="auto-grid">
+  <div class="auto-card"><canvas id="card" width="1080" height="1350" role="img" aria-label="가게 카드"></canvas></div>
+  <div class="auto-side">
+    <p id="auto-line" role="status">아직 열지 않았습니다.</p>
+    <button type="button" class="primary" id="auto-go">가게 열기</button>
+    <button type="button" class="secondary" id="auto-share" hidden>이번 가게 공유하기</button>
+    <button type="button" class="secondary" id="auto-save" hidden>이미지로 저장</button>
+    <p class="note" id="auto-note"></p>
+    <div id="auto-past-wrap" hidden><h2 class="group">지난 가게 <small>이 기기에 10곳까지</small></h2><ol class="past" id="auto-past"></ol></div>
+  </div>
+</div>
+<article class="life" id="life" hidden>
+  <header><p class="edition" id="life-no"></p><h2 id="life-name"></h2><p class="lede" id="life-sum"></p></header>
+  <ol class="timeline" id="life-time"></ol>
+  <div id="life-chapters"></div>
+  <section class="life-box"><h3>기록에서 온 숫자</h3><ul class="plain" id="life-stats"></ul></section>
+  <dl class="nums" id="life-facts"></dl>
+  <section class="life-box"><h3>돌아보며</h3><p class="reflect" id="life-reflect"></p></section>
+  <p class="note">업태, 개업과 폐업 연도, 자치구 비율, 통계는 <span class="n-where">서울</span>의 인허가 기록(<span class="as-of"></span> 기준)에서 왔습니다. 가게 이름, 달, 크기, 대표 메뉴, 사연은 지어낸 이야기이고 실제 가게와 관계가 없습니다. 시대 사건은 실제 있었던 일이지만 그 일이 이 가게에 미친 영향은 지어냈습니다.</p>
+  <p class="life-actions"><button type="button" class="primary" id="life-share">이번 가게 공유하기</button><button type="button" class="secondary" id="life-again">다른 가게 열기</button></p>
+  <section class="next" aria-label="이어서 보기">
+    <div><h3>대중이 좋아하는 F&amp;B 트렌드를 계속 받아 보시겠어요?</h3><p>푸렌드가 지금 잘 팔리는 메뉴와 가게를 인스타그램에 올립니다.</p><p><a class="secondary" data-go="insta" target="_blank" rel="noopener">푸렌드 인스타그램 보기</a></p></div>
+    <div><h3>간단한 AI 교육과 트렌드를 배워, 지금 하는 일을 자동화해 볼까요?</h3><p>발주, 장부, 홍보 글처럼 매일 반복하는 일을 AI에게 맡기는 법을 식당 주방에 빗대어 알려 드립니다.</p><p><a class="secondary" data-go="study" target="_blank" rel="noopener">AI 수업 자료 보기</a><a class="secondary" data-go="youtube" target="_blank" rel="noopener">유튜브 AI 빌더 알렉스</a><a class="text-link" data-go="mail">교육 문의 메일 쓰기</a></p></div>
+  </section>
+</article>
+</div>
+
+<div id="tab-calc" hidden>
+<div id="calc-lock">
+  <section class="intro">
+    <div>
+      <p class="edition">프로 · 내 창업 계산기</p>
+      <h1 class="sign">레벨에서 고른 것을<br>내 숫자로 계산합니다.</h1>
+      <p class="lede">업종과 동네를 고르면 서울 공공데이터로 기본값을 채웁니다. 월세, 인건비, 원가를 내 숫자로 바꾸면 월 손익, 손익분기, 회수 기간, 내 시급을 다시 계산합니다.</p>
+    </div>
+  </section>
+  <ul class="plain">
+    <li>서울 행정동 어디든 골라 그 동네 점포의 평균 결제 자료로 시작합니다.</li>
+    <li>직원을 한 줄씩 넣으면 주휴수당과 퇴직금 적립까지 더합니다.</li>
+    <li>조건을 바꿔 후보지로 저장하고 나란히 견줍니다.</li>
+  </ul>
+  <div class="lock-action"><button type="button" class="primary" id="calc-open">프로 열기</button><p class="note" id="calc-note"></p></div>
+</div>
+<div class="planner" id="planner" hidden><p class="note">계산기를 불러오는 중입니다.</p></div>
+</div>
+
+<footer>
+  <p>살아남은 가게 수와 폐업 통계는 서울시 인허가 기록(<span class="as-of"></span> 기준)을 센 것이고, 레벨의 손익은 서울시 상권 자료 2026년 2분기와 게임 가정으로 계산한 것입니다. 실제 성공 확률이 아닙니다. 기록은 이 기기에만 남습니다. 제작에 AI(Claude)를 썼습니다.</p>
+  <p><span>FOOREND</span></p>
+</footer>
+</main>
+
+<nav class="tabs" id="tabs" aria-label="화면 고르기">
+  <button type="button" data-tab="levels" aria-current="page">OPEN IN SEOUL</button>
+  <button type="button" data-tab="auto"><span class="n-tries"></span>번의 도전</button>
+  <button type="button" data-tab="calc">내 창업 계산기</button>
+</nav>
+
+<dialog id="help-dialog" aria-labelledby="help-title">
+  <h2 id="help-title" tabindex="-1" autofocus>게임 방법</h2>
+  <ol>
+    <li>아래 탭은 세 개입니다. OPEN IN SEOUL은 자리와 업종을 직접 골라 가게를 열고 장마다 선택을 고르는 곳, <span class="n-tries"></span>번의 도전은 버튼 한 번으로 무작위 가게 한 곳의 한살이를 보는 곳, 내 창업 계산기는 내 숫자를 넣어 보는 곳입니다.</li>
+    <li>첫 탭에서 자치구, 업종, 업태를 고르면 문을 연 가게 수와 지금 영업 중인 가게 수가 그 조건으로 좁혀집니다. ‘이곳에서 열기’를 누르면 한 장씩 넘어갑니다. 기록 장은 그 조건의 가게에 실제로 있었던 일(문을 연 지 1·3·5·10년 안에 닫은 비율)을 보여 주고, 선택 장에서는 가게의 선택을 고릅니다.</li>
+    <li>창 100개는 같은 조건으로 문을 연 가게 100곳입니다. 내 가게는 50번째 자리에서 시작해 좋은 선택이면 앞으로, 아쉬운 선택이면 뒤로 갑니다. 기록에서 닫은 만큼 뒤에서부터 불이 꺼집니다. 이 자리는 게임 규칙이고 실제 생존 확률이 아닙니다.</li>
+    <li>레벨은 가게의 선택을 직접 정하고 결과를 봅니다. 숫자를 맞히는 문제는 없습니다. 좋은 선택이면 별 하나, 가장 좋은 선택이면 별 세 개이고, 왜 그런지를 알려 줍니다. 몇 번이든 다시 고를 수 있습니다.</li>
+    <li>고를 때마다 3D 가게가 바뀝니다. 평수와 좌석, 일하는 사람, 마감, 가장 바쁜 시간의 손님 수가 달라집니다. 끌면 돌아갑니다.</li>
+    <li>위기 대비는 가게 한 곳을 세 번까지 고쳐 위기 20개를 따로 버티게 합니다. 후보지 비교는 한 동네에 가게 500곳을 열어 창 10,000개를 봅니다. 간판 불 지키기는 한 가게에 위기가 하나씩 겹칩니다.</li>
+    <li id="help-free"></li>
+  </ol>
+  <h3>계산과 자료</h3>
+  <ul>
+    <li>문을 연 가게 수, 영업 중인 가게 수, 폐업 통계는 서울 열린데이터광장의 일반음식점·휴게음식점·제과점영업 인허가 정보를 <span class="as-of"></span>에 받아 센 것입니다. 가게 이름과 주소는 담지 않았습니다. 업태를 묶은 방식은 이 게임이 정했습니다. 1960년보다 앞선 날짜의 기록은 몇 건뿐이라 정확한지 알 수 없습니다.</li>
+    <li class="gg-only" hidden>‘<span class="n-tries"></span>번의 도전’에는 경기 일곱 도시(수원, 고양, 부천, 성남, 안산, 용인, 화성)의 기록도 들어 있습니다. 행정안전부의 일반음식점·휴게음식점·제과점영업 조회서비스(공공데이터포털)에서 받았고, OPEN IN SEOUL 탭의 숫자는 서울만 셉니다.</li>
+    <li><span class="n-tries"></span>번의 도전에서 업태, 개업·폐업 연도, 통계는 기록이고, 가게 이름, 달, 크기, 대표 메뉴, 사연은 지어낸 이야기입니다. 번호가 같으면 같은 가게가 나옵니다.</li>
+    <li>레벨에서 쓰는 점포당 월 매출, 결제 1건 금액, 시간대별 비중은 서울시 상권분석서비스 2026년 2분기 자료입니다. 임차료는 행정동 평균이고 실제 매물 견적이 아닙니다. 기준금리는 한국은행 2026년 9월 값입니다.</li>
+    <li>손님이 가게 설계에 반응하는 정도, 한 사람이 한 시간에 받는 주문 수, 위기의 크기, 메뉴 트렌드와 마케팅 레벨의 숫자는 게임 가정입니다. 레벨 화면 아래에 그 레벨의 자료와 가정을 적었습니다.</li>
+    <li>레벨의 손익은 사장 생활비 월 200만 원을 뺀 뒤의 숫자입니다. 내 창업 계산기는 사장 인건비를 빼지 않은 세전 영업이익을 보여 줍니다.</li>
+    <li>레벨에서 불이 켜져 있다는 것은 이 가정 안에서 36개월 동안 현금이 0 아래로 내려가지 않았다는 뜻입니다. 실제 성공 확률이 아닙니다.</li>
+    <li>같은 조건이면 항상 같은 결과가 나옵니다. 게임이 도는 동안 AI를 부르지 않습니다.</li>
+    <li>AI 수업은 AI 빌더 알렉스의 교육 자료(aistudy.foodtrend.news)에서 옮겼습니다.</li>
+  </ul>
+  <h3>기록과 만든 것</h3>
+  <ul>
+    <li>별, 본 수업, 열어 본 가게 번호, 계산기에 넣은 숫자는 이 기기에만 저장합니다. 서버로 보내지 않고, 광고와 추적 도구를 쓰지 않습니다. 공유, 인스타그램·유튜브·수업 자료 링크, 교육 문의 메일은 직접 누를 때만 열립니다.</li>
+    <li>글꼴은 Pretendard(SIL Open Font License 1.1)입니다. 3D 가구 모델은 Meshy로, 배경음악은 Suno로 만들었고, 게임 제작에 AI(Claude)를 썼습니다.</li>
+  </ul>
+  <button type="button" class="secondary" id="wipe">기록 지우고 처음부터</button>
+  <form method="dialog"><button class="primary">닫기</button></form>
+</dialog>
+
+<dialog id="over" aria-labelledby="over-title">
+  <h2 id="over-title"></h2>
+  <p id="over-text"></p>
+  <dl id="over-list"></dl>
+  <button type="button" class="primary" id="again">같은 가게로 다시 버티기</button>
+  <button type="button" class="secondary" id="other">다른 가게 고르기</button>
+  <button type="button" class="secondary" id="reset">동네·돈 바꾸기</button>
+</dialog>
+
+<dialog id="levelup" class="dark" aria-labelledby="up-title">
+  <h2 id="up-title">LEVEL UP!</h2>
+  <p class="bigstars" id="up-stars"></p>
+  <p class="path" id="up-path"></p>
+  <p id="up-detail"></p>
+  <p class="learn" id="up-learn"></p>
+  <p class="up-ask" id="up-ask" hidden></p>
+  <button type="button" class="primary" id="up-next">다음 단계로</button>
+  <button type="button" class="secondary" id="up-more">이 레벨에서 별 더 받기</button>
+  <button type="button" class="secondary" id="up-home">레벨 목록으로</button>
+</dialog>
+
+<dialog id="lesson" aria-labelledby="lesson-title">
+  <p class="edition" id="lesson-no"></p>
+  <h2 id="lesson-title" tabindex="-1" autofocus></h2>
+  <div id="lesson-body"></div>
+  <div class="deck"><button type="button" class="secondary" id="lesson-prev">← 이전</button><span id="lesson-page"></span><button type="button" class="primary" id="lesson-next">다음 →</button></div>
+</dialog>
+
+<dialog id="gate" aria-labelledby="gate-title">
+  <h2 id="gate-title">프로 열기</h2>
+  <p>한 번 열면 아래가 모두 함께 열리고, 계속 쓸 수 있습니다. 레벨에서 익힌 선택을 내 창업 계산기에서 내 숫자로 다시 계산합니다.</p>
+  <ul id="gate-list"></ul>
+  <p class="note" id="gate-note" role="status"></p>
+  <button type="button" class="primary" id="buy"></button>
+  <button type="button" class="secondary" id="restore">전에 산 것 되살리기</button>
+  <form method="dialog"><button class="secondary">닫기</button></form>
+</dialog>
+</body></html>
