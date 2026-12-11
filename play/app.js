@@ -46,7 +46,7 @@ const record = st => { if (st > save.stars[no - 1]) { save.stars[no - 1] = st; k
 const native = window.webkit?.messageHandlers?.pro;
 const review = !native && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('pro');
 let bought = false, price = PRO_PRICE.toLocaleString() + '원';
-const isPro = () => FREE >= LEVELS.length || review || bought;
+const isPro = () => review || bought;
 if (native) window.setPro = (on, text) => { const was = isPro(); bought = !!on; if (text) price = text; paintGate(); paintCalc(); paintSkins(); if (mode === 'run') paintRun(false); const opened = isPro() && !was && $('gate').open; if (opened) $('gate').close(); if (mode === 'home') home(opened ? `PRO가 열렸습니다. 레벨 ${FREE + 1}~${LEVELS.length}, 내 창업 계산기, 인테리어 ${SKINS.length}가지, 자유 플레이를 쓸 수 있습니다.` : ''); }; // opened: 구매 창에서 방금 연 경우(앱을 켤 때 알려 오는 상태에는 알림을 띄우지 않는다)
 window.proNote = text => { $('gate-note').textContent = text; };
 
@@ -143,12 +143,12 @@ function home(note = '') {
     ? row(`data-lesson="${i}"`, save.ai[i] ? 'lit' : 'open', i + 1, L.name, L.kitchen, '<span class="stars"></span>', save.ai[i] ? '다시 보기' : '보기')
     : row(`data-lesson="${i}"`, 'off', i + 1, L.name, L.kitchen, '<span class="stars"></span>', '강의에서 시연')).join('');
   $('ask').innerHTML = PROMO; links($('ask'));
-  $('free-title').innerHTML = `레벨 1~${FREE} <small>무료</small>`; $('pro-title').textContent = `레벨 ${FREE + 1}~${LEVELS.length}`;
+  $('free-title').innerHTML = `레벨 1~${FREE} <small>무료</small>`; // 레벨이 전부 무료면 아래 PRO 줄은 숨는다 $('pro-title').textContent = `레벨 ${FREE + 1}~${LEVELS.length}`;
   $('pro-row').hidden = FREE >= LEVELS.length; $('pro-tag').textContent = pro ? '열림' : native ? `한 번 결제 ${price}` : '앱에서 열림';
   $('calc-row').querySelector('.go').textContent = pro ? '열기' : '예시 보기';
-  $('free-play').dataset.state = got.at(-1) && pro ? 'lit' : 'off'; $('free-note').textContent = got.at(-1) && pro ? '동네, 가진 돈, 가게를 직접 골라 버티기' : `레벨 ${LEVELS.length}${eul(LEVELS.length)} 마치면 열림`;
+  $('free-play').dataset.state = got.at(-1) && pro ? 'lit' : 'off'; $('free-note').textContent = !pro ? 'PRO에서 열림' : got.at(-1) ? '동네, 가진 돈, 가게를 직접 골라 버티기' : `레벨 ${LEVELS.length}${eul(LEVELS.length)} 마치면 열림`;
   $('home-meta').textContent = `간판 ${LEVELS.length}개 가운데 ${done}개에 불이 켜짐`;
-  $('home-ticker').textContent = note || (at ? `다음은 레벨 ${at} ${LEVELS[at - 1].name}: ${LEVELS[at - 1].title}` : '간판 열 개에 모두 불이 켜졌습니다. 별을 더 모으거나 자유 플레이를 해 보세요.');
+  $('home-ticker').textContent = note || (at ? `다음은 레벨 ${at} ${LEVELS[at - 1].name}: ${LEVELS[at - 1].title}` : `간판 열 개에 모두 불이 켜졌습니다. 별을 더 모아 보세요.${pro ? ' 자유 플레이도 열렸습니다.' : ''}`);
   if (came) { toTop(); document.querySelector('.signboard[data-state=next], #free-play[data-state=lit]')?.scrollIntoView({ block: 'nearest' }); } // 다음에 할 간판(다 마쳤으면 자유 플레이)이 보이게
 }
 function enter(n) {
@@ -420,7 +420,7 @@ function levelUp(st, detail) {
   $('up-title').textContent = last ? '전 레벨 완료!' : stay ? '무료 레벨 완료!' : 'LEVEL UP!';
   $('up-stars').innerHTML = '<i>★</i>'.repeat(st) + '☆'.repeat(3 - st); $('up-stars').setAttribute('aria-label', `별 ${st}개`);
   $('up-path').textContent = last ? '간판 열 개에 모두 불이 켜졌습니다' : stay ? `레벨 ${no + 1} ${LEVELS[no].name}부터는 PRO입니다` : `레벨 ${no} ${lv.name} → 레벨 ${no + 1} ${LEVELS[no].name}`;
-  $('up-detail').textContent = detail || ''; $('up-learn').textContent = lv.learn + (last ? ' 이제 자유 플레이가 열립니다.' : '');
+  $('up-detail').textContent = detail || ''; $('up-learn').textContent = lv.learn + (last && isPro() ? ' 이제 자유 플레이가 열립니다.' : '');
   $('up-next').textContent = last ? '레벨 목록으로' : stay ? 'PRO 보기' : '다음 단계로';
   const ask = lv.more === 'trend' ? `지금 팔리는 메뉴와 가게는 푸렌드가 계속 올립니다. <a data-go="insta" target="_blank" rel="noopener">푸렌드 인스타그램</a> · <a data-go="mail">푸드 트렌드 교육 문의</a>`
     : lv.name === 'AI 운영' ? `발주와 장부를 AI에게 맡기는 과정은 강의에서 직접 보여 드립니다. <a data-go="study" target="_blank" rel="noopener">AI 수업 자료</a> · <a data-go="youtube" target="_blank" rel="noopener">유튜브</a> · <a data-go="mail">교육 문의</a>` : '';
@@ -443,7 +443,7 @@ function paintGate() {
   if (!native) $('gate-note').textContent = 'PRO는 iOS·Mac 앱에서 엽니다. 앱은 아직 준비 중입니다.';
 }
 function gate() {
-  $('gate-list').innerHTML = `<li><b>레벨 ${FREE + 1}~${LEVELS.length}</b> ${LEVELS.slice(FREE).map(L => L.name).join(', ')}. 마케팅과 AI 운영을 숫자로 연습합니다</li>`
+  $('gate-list').innerHTML = (FREE < LEVELS.length ? `<li><b>레벨 ${FREE + 1}~${LEVELS.length}</b> ${LEVELS.slice(FREE).map(L => L.name).join(', ')}</li>` : '')
     + `<li><b>내 창업 계산기</b> 예시 대신 내 동네와 내 숫자로: 월 손익, 손익분기, 회수 기간, 내 시급</li><li><b>인테리어 ${SKINS.length}가지</b> 바닥, 벽, 판재 조합을 골라 3D 가게에 입히기</li><li><b>자유 플레이</b> 동네, 가진 돈, 가게를 직접 골라 버티기</li>`;
   if (native) $('gate-note').textContent = '';
   paintGate(); $('gate').showModal();
@@ -816,8 +816,9 @@ $('auto-past').onclick = e => { const n = e.target.closest('button')?.dataset.se
 
 // 화면 곳곳의 총 가게 수와 기준일, 무료·프로 안내
 document.querySelectorAll('.n-total').forEach(el => { el.textContent = num(N); }); document.querySelectorAll('.n-tries').forEach(el => { el.textContent = TRIES; }); document.querySelectorAll('.n-where').forEach(el => { el.textContent = WHERE; }); document.querySelectorAll('.gg-only').forEach(el => { el.hidden = PERMITS.gus.length <= SEOUL; }); document.querySelectorAll('.as-of').forEach(el => { el.textContent = PERMITS.asOf; });
-$('help-free').textContent = `OPEN IN SEOUL의 선택 ${STEPS.length}개와 위기 네 번, ${TRIES}번의 도전, 레벨 1~${FREE}(${LEVELS.slice(0, FREE).map(L => L.name).join(', ')}), AI 수업 ${IN_GAME}개, 내 창업 계산기의 예시 화면은 무료입니다. PRO를 한 번 열면 레벨 ${FREE + 1}~${LEVELS.length}(${LEVELS.slice(FREE).map(L => L.name).join(', ')}), 내 창업 계산기에 내 숫자 넣기, 인테리어 ${SKINS.length}가지, 자유 플레이가 함께 열립니다.`;
-$('calc-note').textContent = `PRO를 한 번 열면 계산기에 내 숫자 넣기, 레벨 ${FREE + 1}~${LEVELS.length}, 인테리어 ${SKINS.length}가지, 자유 플레이가 함께 열립니다.`;
+const PRO_LV = FREE < LEVELS.length ? `레벨 ${FREE + 1}~${LEVELS.length}, ` : '';
+$('help-free').textContent = `OPEN IN SEOUL의 선택 ${STEPS.length}개와 위기 네 번, ${TRIES}번의 도전, 레벨 1~${FREE}, AI 수업 ${IN_GAME}개, 내 창업 계산기의 예시 화면은 무료입니다. PRO를 한 번 열면 ${PRO_LV}내 창업 계산기에 내 숫자 넣기, 인테리어 ${SKINS.length}가지, 자유 플레이가 함께 열립니다.`;
+$('calc-note').textContent = `PRO를 한 번 열면 계산기에 내 숫자 넣기, ${PRO_LV}인테리어 ${SKINS.length}가지, 자유 플레이가 함께 열립니다.`;
 paintSkins();
 $('logo').innerHTML = logoSVG(); home();
 const linked = +new URLSearchParams(location.search).get('s'); // 공유받은 주소: 같은 번호의 가게를 바로 연다

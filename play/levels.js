@@ -8,7 +8,7 @@ import { DIMS, context, build, run, cliff, setup, stats, evaluate } from '../sur
 import { MENUS, WAGE } from '../src/game.js';
 import { spots, verdict } from './game.js';
 
-export const FREE = 4;          // 무료로 여는 레벨 수(2026-12-11 알렉스: 직원 채용, 인테리어 예산, 위기 대비, 후보지 비교는 무료). 10으로 두면 결제 없이 전부 열린다.
+export const FREE = 10;         // 무료로 여는 레벨 수. 2026-12-12 알렉스: 레벨은 전부 무료(그 전에는 4). PRO는 계산기에 내 숫자 넣기, 인테리어, 자유 플레이만 잠근다.
 // 계산기 탭의 예시 화면(프로가 아닐 때 보인다, 알렉스 2026-12-11): calc/planner.js의 기본값으로 계산한 결과를 옮겨 적었다.
 // 웹에는 계산기 파일을 올리지 않아 숫자만 둔다. tests/calc.test.js가 계산기와 같은지 본다. months: 월별 매출(만 원)
 export const CALC_DEMO = { where: '성동구 성수2가3동 · 카페 · 1층 12평',
